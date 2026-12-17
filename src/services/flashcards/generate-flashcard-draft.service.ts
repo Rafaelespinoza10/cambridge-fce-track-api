@@ -113,7 +113,10 @@ export class GenerateFlashcardDraftService {
   async execute(input: GenerateFlashcardDraftRequest): Promise<GeneratedFlashcardDraftDto> {
     const term = normalizeTerm(input.term);
     const type = normalizeRequestType(input.type);
-    if (input.examCode !== undefined && (typeof input.examCode !== 'string' || findExam(input.examCode) === undefined)) {
+    if (
+      input.examCode !== undefined &&
+      (typeof input.examCode !== 'string' || findExam(input.examCode) === undefined)
+    ) {
       throw new GenerateFlashcardDraftError(
         'examCode must be a registered exam',
         GenerateFlashcardDraftErrorCode.INVALID_INPUT,

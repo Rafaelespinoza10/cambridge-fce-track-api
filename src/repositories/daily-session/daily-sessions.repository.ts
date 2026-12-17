@@ -219,14 +219,16 @@ class DailySessionsRepository {
     sessionDate: string,
     examCode: string = 'B2_FIRST',
   ): Promise<DailySession | null> {
-    return this.sessionRepo
-      .createQueryBuilder('session')
-      .where('session.user_id = :userId', { userId })
-      .andWhere('session.session_date = :sessionDate', { sessionDate })
-      // Same expression as uq_daily_sessions_user_session_date (NULL = B2 First).
-      .andWhere("COALESCE(session.exam_code, 'B2_FIRST') = :examCode", { examCode })
-      .andWhere('session.deleted_at IS NULL')
-      .getOne();
+    return (
+      this.sessionRepo
+        .createQueryBuilder('session')
+        .where('session.user_id = :userId', { userId })
+        .andWhere('session.session_date = :sessionDate', { sessionDate })
+        // Same expression as uq_daily_sessions_user_session_date (NULL = B2 First).
+        .andWhere("COALESCE(session.exam_code, 'B2_FIRST') = :examCode", { examCode })
+        .andWhere('session.deleted_at IS NULL')
+        .getOne()
+    );
   }
 
   /**

@@ -100,7 +100,10 @@ export class StartMockAttemptService {
       invalidInput('Only B2_FIRST and TOEFL_ITP timed mocks are supported today');
     }
     if (!isMockAttemptScope(scope, examType)) {
-      const scopes = examType === ExamType.B2_FIRST ? MOCK_ATTEMPT_SCOPES : getMockAttemptScopesForExam(examType);
+      const scopes =
+        examType === ExamType.B2_FIRST
+          ? MOCK_ATTEMPT_SCOPES
+          : getMockAttemptScopesForExam(examType);
       invalidInput(`scope must be one of: ${scopes.join(', ')}`);
     }
 
@@ -159,13 +162,14 @@ export class StartMockAttemptService {
     // client is told `resumed: true` and can read the real shape off the
     // sections it gets back. Starting a second, differently-scoped attempt
     // while one is live is exactly what the active-attempt constraint forbids.
-    const sections: CreateAttemptSectionSeed[] = getMockAttemptSectionCatalogForScope(scope, examType).map(
-      (entry) => ({
-        sectionCode: entry.sectionCode,
-        contentType: entry.contentType,
-        timeLimitSeconds: entry.defaultDurationMinutes * 60,
-      }),
-    );
+    const sections: CreateAttemptSectionSeed[] = getMockAttemptSectionCatalogForScope(
+      scope,
+      examType,
+    ).map((entry) => ({
+      sectionCode: entry.sectionCode,
+      contentType: entry.contentType,
+      timeLimitSeconds: entry.defaultDurationMinutes * 60,
+    }));
     const created = await repo.createAttemptWithSections({
       userId,
       examType,

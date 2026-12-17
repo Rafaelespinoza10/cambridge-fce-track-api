@@ -2,7 +2,10 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import type { DataSource } from 'typeorm';
 
-import { GenerateDailySessionService, GenerateDailySessionError } from './generate-daily-session.service';
+import {
+  GenerateDailySessionService,
+  GenerateDailySessionError,
+} from './generate-daily-session.service';
 import type { DailySessionsRepositoryPort } from './generate-daily-session.service';
 import type { LLMChatMessage } from '../llm/llm.types';
 import type { CreateSessionData } from '@repositories/daily-session/daily-sessions.repository';
@@ -57,7 +60,9 @@ function harness() {
     },
   });
   const service = new GenerateDailySessionService(
-    { transaction: async <T>(work: (m: never) => Promise<T>) => work({} as never) } as unknown as DataSource,
+    {
+      transaction: async <T>(work: (m: never) => Promise<T>) => work({} as never),
+    } as unknown as DataSource,
     {
       llm: {
         completeStructured: async (messages) => {
@@ -68,7 +73,8 @@ function harness() {
       providerLabel: 'openai',
       modelLabel: null,
       users: () => ({
-        findUserWithProfile: async () => ({ id: USER_ID, profile: { timezone: 'UTC' } }) as unknown as User,
+        findUserWithProfile: async () =>
+          ({ id: USER_ID, profile: { timezone: 'UTC' } }) as unknown as User,
       }),
       dailySessions,
       searchKnowledge: {
@@ -117,7 +123,10 @@ describe('GenerateDailySessionService — exam scoping (additive)', () => {
   it('rejects unknown exams and exams without generation support', async () => {
     for (const examCode of ['NOPE', 'C1_ADVANCED']) {
       const { service } = harness();
-      await assert.rejects(() => service.execute(USER_ID, AT, { examCode }), GenerateDailySessionError);
+      await assert.rejects(
+        () => service.execute(USER_ID, AT, { examCode }),
+        GenerateDailySessionError,
+      );
     }
   });
 });

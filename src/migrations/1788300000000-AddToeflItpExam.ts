@@ -11,6 +11,8 @@ export class AddToeflItpExam1788300000000 implements MigrationInterface {
   public async down(): Promise<void> {
     // Postgres has no ALTER TYPE ... DROP VALUE; same policy as this
     // codebase's other enum-add-only migrations.
-    throw new Error('AddToeflItpExam cannot be reverted: Postgres has no ALTER TYPE ... DROP VALUE');
+    throw new Error(
+      'AddToeflItpExam cannot be reverted: Postgres has no ALTER TYPE ... DROP VALUE',
+    );
   }
 }
