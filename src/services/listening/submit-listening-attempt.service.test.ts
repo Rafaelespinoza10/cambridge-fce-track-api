@@ -269,6 +269,14 @@ describe('SubmitListeningAttemptService.execute', () => {
           isCorrect: true,
           responseTimeMs: null,
         },
+        // A completed attempt always persists one entry per item.
+        {
+          itemId: ITEM_2,
+          answerPayload: { kind: 'text', value: 'forty two' },
+          normalizedAnswer: 'forty two',
+          isCorrect: true,
+          responseTimeMs: null,
+        },
       ],
       feedback_summary: {
         version: 'listening-attempt-feedback-v1',
