@@ -10,6 +10,7 @@ export type ExamPromptKey =
   | 'examName'
   | 'examShortName'
   | 'examBoard'
+  | 'examBrand'
   | 'englishVariant'
   | 'exerciseScope'
   | 'vocabularyFocus'
@@ -23,6 +24,7 @@ export function examPromptValues<K extends ExamPromptKey>(
     examName: exam.prompt.name,
     examShortName: exam.prompt.shortName,
     examBoard: exam.prompt.board,
+    examBrand: exam.prompt.brand,
     englishVariant: exam.prompt.englishVariant,
     exerciseScope: exam.prompt.exerciseScope,
     vocabularyFocus: exam.prompt.vocabularyFocus,

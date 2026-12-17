@@ -48,6 +48,8 @@ export interface ExamPromptNames {
   shortName: string;
   /** Exam body used as an adjective, e.g. 'Cambridge' or 'ETS'. */
   board: string;
+  /** Brand learners call the exam by, e.g. 'Cambridge' or 'TOEFL' ("TOEFL exam preparation"). */
+  brand: string;
   /** e.g. 'British' or 'American'. */
   englishVariant: string;
   /** What generated practice exercises are called, e.g. 'Reading and Use of English'. */

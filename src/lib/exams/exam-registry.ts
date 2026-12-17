@@ -31,6 +31,7 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       name: 'Cambridge B2 First (FCE)',
       shortName: 'Cambridge B2 First',
       board: 'Cambridge',
+      brand: 'Cambridge',
       englishVariant: 'British',
       exerciseScope: 'Reading and Use of English',
       vocabularyFocus: 'genuinely useful B2-level vocabulary or collocations',
@@ -61,6 +62,7 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       name: 'TOEFL ITP',
       shortName: 'TOEFL ITP',
       board: 'ETS',
+      brand: 'TOEFL',
       englishVariant: 'American',
       exerciseScope: 'Structure and Written Expression',
       vocabularyFocus:

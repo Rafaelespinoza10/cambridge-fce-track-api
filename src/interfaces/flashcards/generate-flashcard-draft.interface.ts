@@ -3,6 +3,8 @@ import type { EnglishLevel, FlashcardType } from '../../models/enums';
 export interface GenerateFlashcardDraftRequest {
   term: string;
   type: FlashcardType;
+  /** Omitted = B2 First wording (unchanged behaviour). */
+  examCode?: string;
 }
 
 /**

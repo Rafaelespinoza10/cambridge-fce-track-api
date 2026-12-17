@@ -1,4 +1,5 @@
 import { FlashcardType } from '../../models/enums';
+import { findExam } from '@lib/exams/exam-registry';
 import {
   FlashcardDraftGenerator,
   FlashcardDraftGenerationError,
@@ -112,9 +113,18 @@ export class GenerateFlashcardDraftService {
   async execute(input: GenerateFlashcardDraftRequest): Promise<GeneratedFlashcardDraftDto> {
     const term = normalizeTerm(input.term);
     const type = normalizeRequestType(input.type);
+    if (input.examCode !== undefined && (typeof input.examCode !== 'string' || findExam(input.examCode) === undefined)) {
+      throw new GenerateFlashcardDraftError(
+        'examCode must be a registered exam',
+        GenerateFlashcardDraftErrorCode.INVALID_INPUT,
+      );
+    }
 
     try {
-      return await this.generator.generateFromTerm(term, type);
+      // Same two-argument call as before unless an exam was asked for.
+      return input.examCode === undefined
+        ? await this.generator.generateFromTerm(term, type)
+        : await this.generator.generateFromTerm(term, type, input.examCode);
     } catch (err: unknown) {
       if (err instanceof FlashcardDraftGenerationError) throw mapGenerationError(err);
       throw err;

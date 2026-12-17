@@ -8,6 +8,8 @@ import type {
 } from '../llm/llm.types';
 import type { GeneratedFlashcardDraftDto } from '../../interfaces/flashcards/generate-flashcard-draft.interface';
 import { renderPromptTemplate } from '@lib/llm/prompt-template';
+import { DEFAULT_EXAM_CODE, findExam, getExam } from '@lib/exams/exam-registry';
+import { examPromptValues } from '@lib/exams/exam-prompt';
 import TERM_SYSTEM_PROMPT from '../../prompts/flashcards/generate-draft.system.md';
 import TERM_USER_PROMPT_TEMPLATE from '../../prompts/flashcards/generate-draft.user.md';
 import PRACTICE_ERROR_SYSTEM_PROMPT from '../../prompts/flashcards/generate-draft-from-practice-error.system.md';
@@ -116,7 +118,11 @@ export interface WritingCorrectionDraftContext {
 }
 
 export interface FlashcardDraftGeneratorPort {
-  generateFromTerm(term: string, type: FlashcardType): Promise<GeneratedFlashcardDraftDto>;
+  generateFromTerm(
+    term: string,
+    type: FlashcardType,
+    examCode?: string,
+  ): Promise<GeneratedFlashcardDraftDto>;
   generateFromPracticeError(
     context: PracticeErrorDraftContext,
   ): Promise<GeneratedFlashcardDraftDto>;
@@ -136,8 +142,14 @@ function buildTermUserPrompt(term: string, type: FlashcardType): string {
 const NOT_APPLICABLE = '(not applicable)';
 const NONE_PROVIDED = '(none provided)';
 
+/** Unknown/legacy exam codes fall back to B2 First wording (the original behaviour). */
+function examForPrompt(examCode: string | undefined) {
+  return (examCode !== undefined ? findExam(examCode) : undefined) ?? getExam(DEFAULT_EXAM_CODE);
+}
+
 function buildPracticeErrorUserPrompt(context: PracticeErrorDraftContext): string {
   return renderPromptTemplate(PRACTICE_ERROR_USER_PROMPT_TEMPLATE, {
+    ...examPromptValues(examForPrompt(context.examCode), ['examBrand']),
     examCode: context.examCode,
     paperCode: context.paperCode,
     partCode: context.partCode,
@@ -395,9 +407,19 @@ function mapLLMError(error: unknown): FlashcardDraftGenerationError {
 export class FlashcardDraftGenerator implements FlashcardDraftGeneratorPort {
   constructor(private readonly deps: FlashcardDraftGeneratorDeps) {}
 
-  async generateFromTerm(term: string, type: FlashcardType): Promise<GeneratedFlashcardDraftDto> {
+  async generateFromTerm(
+    term: string,
+    type: FlashcardType,
+    examCode?: string,
+  ): Promise<GeneratedFlashcardDraftDto> {
     const messages: LLMChatMessage[] = [
-      { role: 'system', content: TERM_SYSTEM_PROMPT.trim() },
+      {
+        role: 'system',
+        content: renderPromptTemplate(
+          TERM_SYSTEM_PROMPT,
+          examPromptValues(examForPrompt(examCode), ['examName', 'examBrand']),
+        ),
+      },
       { role: 'user', content: buildTermUserPrompt(term, type) },
     ];
     const raw = await this.callLLM(messages);
@@ -413,7 +435,13 @@ export class FlashcardDraftGenerator implements FlashcardDraftGeneratorPort {
     context: PracticeErrorDraftContext,
   ): Promise<GeneratedFlashcardDraftDto> {
     const messages: LLMChatMessage[] = [
-      { role: 'system', content: PRACTICE_ERROR_SYSTEM_PROMPT.trim() },
+      {
+        role: 'system',
+        content: renderPromptTemplate(
+          PRACTICE_ERROR_SYSTEM_PROMPT,
+          examPromptValues(examForPrompt(context.examCode), ['examName', 'examBrand']),
+        ),
+      },
       { role: 'user', content: buildPracticeErrorUserPrompt(context) },
     ];
     const raw = await this.callLLM(messages);
