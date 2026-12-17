@@ -61,3 +61,28 @@ describe('exam scoring strategy', () => {
     assert.equal(findExam('TOEFL')?.scoring.estimate, undefined);
   });
 });
+
+describe('TOEFL ITP registration', () => {
+  it('registers the three official sections and no generation yet', () => {
+    const exam = getExam('TOEFL_ITP');
+    assert.equal(exam.family, 'toefl');
+    assert.equal(exam.scoring.min, 310);
+    assert.equal(exam.scoring.max, 677);
+    assert.equal(exam.capabilities.generation, false);
+    assert.equal(exam.capabilities.speaking, false);
+    assert.deepEqual(
+      exam.practice.papers.map((p) => p.code),
+      ['LISTENING_COMPREHENSION', 'STRUCTURE_WRITTEN_EXPRESSION', 'READING_COMPREHENSION'],
+    );
+    const codes = exam.practice.papers.flatMap((p) => p.parts.map((x) => x.code));
+    assert.equal(new Set(codes).size, codes.length);
+  });
+
+  it('has a mock catalog entry whose section maxes sum to the 140 official items', async () => {
+    const { getMockExamCatalog } = await import('../mocks/mock-exam-catalog');
+    const catalog = getMockExamCatalog('TOEFL_ITP' as never);
+    const total = catalog.sections.reduce((sum, s) => sum + (s.defaultMaxScore ?? 0), 0);
+    assert.equal(total, 140);
+    assert.equal(catalog.scoreScale, 'TOEFL_ITP_310_TO_677');
+  });
+});
