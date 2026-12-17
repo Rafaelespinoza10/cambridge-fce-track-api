@@ -81,12 +81,14 @@ describe('TOEFL ITP timed mock catalog', () => {
 });
 
 describe('TOEFL ITP Listening timers', () => {
-  it('cover a full curated part and sum to the real 35 minutes', () => {
+  it('cover the longest curated part with room to answer the last question', () => {
     const listening = TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG.filter((e) => e.scoreGroup === 'listening');
     assert.deepEqual(
       listening.map((e) => e.defaultDurationMinutes),
-      [15, 7, 13],
+      [16, 7, 13],
     );
-    assert.equal(listening.reduce((n, e) => n + e.defaultDurationMinutes, 0), 35);
+    // Longest curated parts so far (seconds): A 891, B 379, C 701.
+    const longest = [891, 379, 701];
+    listening.forEach((e, i) => assert.ok(e.defaultDurationMinutes * 60 - longest[i]! >= 30));
   });
 });
