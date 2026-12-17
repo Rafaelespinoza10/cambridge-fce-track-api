@@ -1,4 +1,7 @@
 import { getDatabaseConnection } from '@lib/shared/database';
+import { DEFAULT_EXAM_CODE, findExam } from '@lib/exams/exam-registry';
+import { PRACTICE_EXAM_CATALOG, findPaperInCatalog } from '@lib/practice/practice-exam-catalog';
+import { ExamType } from '@models/enums';
 import { getSkillAccentColor } from '@lib/shared/skill-display';
 import { ProgressRepository } from '@repositories/progress/progress.repository';
 import {
@@ -32,6 +35,73 @@ import type {
 const SKILL_LOOKBACK_DAYS = 30;
 const MONTHLY_WEEKS = 4;
 const RECENT_ACTIVITIES_LIMIT = 5;
+
+/** Practice-catalog labels for the exam-part view of exams without exam_sections. */
+function stripSectionPrefix(label: string): string {
+  return label.replace(/^(Section|Paper)\s+\d+\s+-\s+/, '');
+}
+
+function kebab(code: string): string {
+  return code.toLowerCase().replace(/_/g, '-');
+}
+
+export interface PracticePartMetricRow {
+  paperCode: string;
+  partCode: string;
+  completedAttempts: number;
+  correctCount: number | null;
+  totalCount: number | null;
+  averageScore: number;
+  lastAttemptAt: Date;
+}
+
+/** Pure: labels each (paper, part) row from the exam's practice catalog. */
+export function buildPracticePartMetrics(
+  examCode: string,
+  rows: PracticePartMetricRow[],
+): ExamPartMetricsResponse {
+  return {
+    parts: rows.map((row) => {
+      const paper = findPaperInCatalog(PRACTICE_EXAM_CATALOG, examCode, row.paperCode);
+      const part = paper?.parts.find((p) => p.code === row.partCode);
+      return {
+        sectionSlug: kebab(row.partCode),
+        sectionName: part?.label ?? row.partCode,
+        skillSlug: kebab(row.paperCode),
+        skillName: paper ? stripSectionPrefix(paper.label) : row.paperCode,
+        completedAttempts: row.completedAttempts,
+        correctCount: row.correctCount,
+        totalCount: row.totalCount,
+        averageScore: roundTwo(row.averageScore),
+        lastAttemptAt: row.lastAttemptAt.toISOString(),
+      };
+    }),
+  };
+}
+
+/** Pure: an exam's mock-trend scale/bands, or null when it has no estimated scale. */
+export function resolveMockTrendScale(examCode: string): {
+  examType: ExamType;
+  bands: MockScoreTrendResponse['bands'];
+  scoreScaleMin: number;
+  scoreScaleMax: number;
+} | null {
+  const exam = findExam(examCode);
+  if (
+    exam === undefined ||
+    exam.scoring.estimate === undefined ||
+    exam.scoring.levelBands === undefined ||
+    !(Object.values(ExamType) as string[]).includes(exam.code)
+  ) {
+    return null;
+  }
+  return {
+    examType: exam.code as ExamType,
+    bands: [...exam.scoring.levelBands],
+    scoreScaleMin: exam.scoring.min,
+    scoreScaleMax: exam.scoring.max,
+  };
+}
 
 class ProgressService {
   async getMetrics(userId: string): Promise<MetricsResponse> {
@@ -170,9 +240,20 @@ class ProgressService {
     };
   }
 
-  async getExamPartMetrics(userId: string): Promise<ExamPartMetricsResponse> {
+  /**
+   * `examCode` omitted (or B2_FIRST) = the original exam_sections-based view,
+   * unchanged. Any other registered exam = Practice + curated Listening
+   * accuracy grouped by its practice-catalog parts.
+   */
+  async getExamPartMetrics(userId: string, examCode?: string): Promise<ExamPartMetricsResponse> {
     const ds = await getDatabaseConnection();
     const repo = new ProgressRepository(ds);
+    if (examCode !== undefined && examCode !== DEFAULT_EXAM_CODE) {
+      const exam = findExam(examCode);
+      if (exam === undefined) throw createError('Unknown examCode', 400);
+      const partRows = await repo.getPracticePartMetricsForExam(userId, exam.code);
+      return buildPracticePartMetrics(exam.code, partRows);
+    }
     const rows = await repo.getExamPartMetrics(userId);
 
     return {
@@ -237,9 +318,25 @@ class ProgressService {
     };
   }
 
-  async getMockScoreTrend(userId: string): Promise<MockScoreTrendResponse> {
+  /** `examCode` omitted = B2 First, exactly as before; other exams use their registry scale/bands. */
+  async getMockScoreTrend(userId: string, examCode?: string): Promise<MockScoreTrendResponse> {
     const ds = await getDatabaseConnection();
     const repo = new ProgressRepository(ds);
+    if (examCode !== undefined && examCode !== DEFAULT_EXAM_CODE) {
+      const scale = resolveMockTrendScale(examCode);
+      if (scale === null) throw createError('examCode has no estimated mock scale', 400);
+      const examRows = await repo.getMockScoreTrend(userId, scale.examType);
+      return {
+        points: examRows.map((row) => ({
+          takenAt: row.takenAt.toISOString(),
+          standardizedScore: roundTwo(row.standardizedScore),
+          level: row.level,
+        })),
+        bands: scale.bands,
+        scoreScaleMin: scale.scoreScaleMin,
+        scoreScaleMax: scale.scoreScaleMax,
+      };
+    }
     const rows = await repo.getMockScoreTrend(userId);
 
     return {

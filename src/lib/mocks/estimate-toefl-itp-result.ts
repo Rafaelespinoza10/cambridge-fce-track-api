@@ -31,6 +31,19 @@ const ITP_LEVEL_CUTS: readonly ItpLevelCut[] = [
   { level: EnglishLevel.A2, minScore: 337 },
 ];
 
+/** The same cuts as ranges, for chart reference bands (mirrors LEVEL_BANDS for B2 First). */
+export const TOEFL_ITP_LEVEL_BANDS: readonly {
+  level: EnglishLevel;
+  minScore: number;
+  maxScore: number;
+}[] = [
+  { level: EnglishLevel.A1, minScore: TOEFL_ITP_SCALE_MIN, maxScore: 336 },
+  { level: EnglishLevel.A2, minScore: 337, maxScore: 459 },
+  { level: EnglishLevel.B1, minScore: 460, maxScore: 542 },
+  { level: EnglishLevel.B2, minScore: 543, maxScore: 626 },
+  { level: EnglishLevel.C1, minScore: 627, maxScore: TOEFL_ITP_SCALE_MAX },
+];
+
 export function estimateToeflItpScore(overallPercentage: number): number {
   const p = Math.max(0, Math.min(100, overallPercentage));
   return Math.round(
