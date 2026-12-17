@@ -31,6 +31,7 @@ import GAPPED_TEXT_INSTRUCTIONS from '../../prompts/practice/task-types/gapped-t
 import MULTIPLE_MATCHING_INSTRUCTIONS from '../../prompts/practice/task-types/multiple-matching.md';
 import INCOMPLETE_SENTENCE_INSTRUCTIONS from '../../prompts/practice/task-types/incomplete-sentence.md';
 import ERROR_IDENTIFICATION_INSTRUCTIONS from '../../prompts/practice/task-types/error-identification.md';
+import READING_PASSAGE_MCQ_INSTRUCTIONS from '../../prompts/practice/task-types/reading-passage-mcq.md';
 
 /**
  * Shared core between GeneratePracticeExerciseService (catalog-driven, one
@@ -153,6 +154,8 @@ export interface GeneratablePart {
   /** Only meaningful when hasOptions is true. Defaults to 4 (every UoE/Reading-5/Reading-7 part); Reading Part 6 (gapped text) uses 7 (6 real paragraphs + 1 distractor). */
   optionCount?: number;
   requiresStimulus: boolean;
+  /** Overrides ExamDefinition.prompt.exerciseScope in the system prompt (e.g. a different TOEFL ITP section). */
+  exerciseScope?: string;
   /**
    * True only for parts where grounding the generation in real Cambridge
    * material (via SearchCambridgeKnowledgeService) meaningfully reduces
@@ -281,6 +284,7 @@ export const TOEFL_ITP_GENERATABLE_PARTS: Record<string, GeneratablePart> = {
     taskTypeInstructions: INCOMPLETE_SENTENCE_INSTRUCTIONS.trim(),
     hasOptions: true,
     requiresStimulus: false,
+    exerciseScope: 'Structure and Written Expression',
   },
   error_identification: {
     examCode: 'TOEFL_ITP',
@@ -291,6 +295,18 @@ export const TOEFL_ITP_GENERATABLE_PARTS: Record<string, GeneratablePart> = {
     taskTypeInstructions: ERROR_IDENTIFICATION_INSTRUCTIONS.trim(),
     hasOptions: true,
     requiresStimulus: false,
+    exerciseScope: 'Structure and Written Expression',
+  },
+  reading_passage_mcq: {
+    examCode: 'TOEFL_ITP',
+    paperCode: 'READING_COMPREHENSION',
+    partCode: 'READING_PASSAGES',
+    taskType: 'reading_passage_mcq',
+    partLabel: 'Reading Comprehension - Passage Questions',
+    taskTypeInstructions: READING_PASSAGE_MCQ_INSTRUCTIONS.trim(),
+    hasOptions: true,
+    requiresStimulus: true,
+    exerciseScope: 'Reading Comprehension',
   },
 };
 

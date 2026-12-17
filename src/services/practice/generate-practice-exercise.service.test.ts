@@ -929,14 +929,38 @@ describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () =
     assert.equal(calls.createExercise[0]?.partCode, 'WRITTEN_EXPRESSION');
   });
 
+  it('generates a Reading Comprehension exercise with a passage and a Reading-specific prompt', async () => {
+    let captured: LLMChatMessage[] | undefined;
+    const { service, calls } = makeService(async (messages) => {
+      captured = messages;
+      return {
+        title: 'Reading',
+        instructions: 'Read the passage and answer the questions.',
+        stimulus: 'A short academic passage about tides.',
+        items: Array.from({ length: 5 }, (_, i) => mcqItem(i + 1)),
+      };
+    });
+    await service.execute(USER_ID, {
+      examCode: 'TOEFL_ITP',
+      paperCode: 'READING_COMPREHENSION',
+      partCode: 'READING_PASSAGES',
+      taskType: 'reading_passage_mcq',
+      idempotencyKey: IDEMPOTENCY_KEY,
+    });
+    assert.equal(calls.createExercise[0]?.itemCount, 5);
+    assert.equal(calls.createExercise[0]?.stimulus, 'A short academic passage about tides.');
+    assert.match(captured?.[0]?.content ?? '', /TOEFL ITP Reading Comprehension practice exercise/);
+    assert.doesNotMatch(captured?.[0]?.content ?? '', /Cambridge/);
+  });
+
   it('rejects ITP parts that are catalogued but not generatable yet, and cross-exam taskTypes', async () => {
     const { service, calls } = makeService(async () => toeflResponse());
     for (const req of [
       {
         examCode: 'TOEFL_ITP',
-        paperCode: 'READING_COMPREHENSION',
-        partCode: 'READING_PASSAGES',
-        taskType: 'reading_passage_mcq',
+        paperCode: 'LISTENING_COMPREHENSION',
+        partCode: 'LISTENING_PART_A',
+        taskType: 'short_conversation_mcq',
         idempotencyKey: IDEMPOTENCY_KEY,
       },
       { ...toeflRequest('STRUCTURE', 'open_cloze') },

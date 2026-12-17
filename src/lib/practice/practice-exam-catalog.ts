@@ -285,6 +285,10 @@ export const PRACTICE_EXAM_CATALOG: readonly PracticeExamCatalogEntry[] = deepFr
             code: 'READING_PASSAGES',
             label: 'Reading Passages',
             taskTypes: [{ code: 'reading_passage_mcq', label: 'Passage Question' }],
+            // One short passage with 5 questions (~66 s/item, plus reading time).
+            defaultItemCount: 5,
+            defaultDurationMinutes: 8,
+            generationSupported: true,
           },
         ],
       },

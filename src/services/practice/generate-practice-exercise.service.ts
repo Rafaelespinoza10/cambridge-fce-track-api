@@ -146,10 +146,12 @@ function buildMessages(
   return [
     {
       role: 'system',
-      content: renderPromptTemplate(
-        SYSTEM_PROMPT,
-        examPromptValues(exam, EXERCISE_SYSTEM_PROMPT_KEYS),
-      ),
+      content: renderPromptTemplate(SYSTEM_PROMPT, {
+        ...examPromptValues(exam, EXERCISE_SYSTEM_PROMPT_KEYS),
+        ...(normalized.part.exerciseScope !== undefined
+          ? { exerciseScope: normalized.part.exerciseScope }
+          : {}),
+      }),
     },
     { role: 'user', content: userPrompt },
   ];
