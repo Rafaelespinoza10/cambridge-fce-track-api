@@ -66,7 +66,7 @@ export const EXAM_TOPICS: readonly string[] = [
  * generation is a one-shot LLM call, not something that needs to be
  * deterministic across retries.
  */
-export function pickRandomExamTopic(): string {
-  const index = Math.floor(Math.random() * EXAM_TOPICS.length);
-  return EXAM_TOPICS[index];
+export function pickRandomExamTopic(topics: readonly string[] = EXAM_TOPICS): string {
+  const index = Math.floor(Math.random() * topics.length);
+  return topics[index];
 }

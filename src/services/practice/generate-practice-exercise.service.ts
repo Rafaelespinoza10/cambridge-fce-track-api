@@ -16,7 +16,7 @@ import {
   persistGeneratedExercise,
   buildReplayResult,
   buildGroundingContext,
-  GENERATABLE_PARTS,
+  findGeneratablePart,
   VALID_ENGLISH_LEVELS,
   REQUEST_TIMEOUT_MS,
   RESPONSE_TEMPERATURE,
@@ -80,7 +80,8 @@ interface NormalizedRequest {
 function normalizeRequest(input: GeneratePracticeExerciseRequest): NormalizedRequest {
   if (typeof input.taskType !== 'string') invalidInput('taskType must be a string');
 
-  const part = GENERATABLE_PARTS[input.taskType];
+  if (typeof input.examCode !== 'string') invalidInput('examCode must be a string');
+  const part = findGeneratablePart(input.examCode, input.taskType);
   if (part === undefined) {
     invalidInput(`taskType "${input.taskType}" is not supported for generation yet`);
   }
@@ -201,10 +202,15 @@ export class GeneratePracticeExerciseService {
       return buildReplayResult(factory(this.dataSource), userId, input.idempotencyKey);
     }
 
-    const topicHint = pickRandomExamTopic();
+    const exam = getExam(normalized.part.examCode);
+    const topicHint = pickRandomExamTopic(exam.topics);
 
     let groundingContext = '';
-    if (normalized.part.groundingRecommended === true && this.deps.searchKnowledge !== undefined) {
+    if (
+      normalized.part.groundingRecommended === true &&
+      exam.capabilities.knowledgeBase &&
+      this.deps.searchKnowledge !== undefined
+    ) {
       // Grounding is a quality improvement, never a hard requirement — a
       // Knowledge Base miss (or an empty corpus) still lets generation
       // proceed with buildGroundingContext's "no material found" fallback,
