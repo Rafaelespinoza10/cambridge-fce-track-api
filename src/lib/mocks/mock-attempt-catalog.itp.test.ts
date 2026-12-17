@@ -79,3 +79,14 @@ describe('TOEFL ITP timed mock catalog', () => {
     assert.equal(computeCoveredOverallPercentage(scores, getPaperGroupsForExam('TOEFL_ITP')), 70);
   });
 });
+
+describe('TOEFL ITP Listening timers', () => {
+  it('cover a full curated part and sum to the real 35 minutes', () => {
+    const listening = TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG.filter((e) => e.scoreGroup === 'listening');
+    assert.deepEqual(
+      listening.map((e) => e.defaultDurationMinutes),
+      [15, 7, 13],
+    );
+    assert.equal(listening.reduce((n, e) => n + e.defaultDurationMinutes, 0), 35);
+  });
+});

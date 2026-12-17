@@ -188,9 +188,8 @@ export const MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSectionCatalogEnt
  * 'useOfEnglish' score group (the grammar paper) pools unused time across all
  * three blocks, exactly like the real single 25-minute section.
  *
- * Listening is curated, not generated: its size is whatever the curated ETS
- * material provides (see scripts/fixtures/listening-tests/toefl-itp/), so it
- * is shorter than the real 50-item section. `reportingSectionCode` rolls the
+ * Listening is curated, not generated: each part plays a curated YouTube
+ * test (see scripts/fixtures/listening-tests/toefl-itp/, 30/8/12 items). `reportingSectionCode` rolls the
  * fine-grained sections up into MOCK_EXAM_CATALOG's three ITP sections when
  * the finished attempt is saved as a MockTest.
  */
@@ -219,6 +218,13 @@ function itpReadingPassage(n: number): MockAttemptSectionCatalogEntry {
   };
 }
 
+/**
+ * The audio paces Listening, so each part's timer must cover a full curated
+ * recording of that part (e.g. Test 1: A 13:55, B 6:19, C 11:41) plus the
+ * time to answer the last question. Sums to the real 35 minutes.
+ */
+const ITP_LISTENING_MINUTES: Readonly<Record<'A' | 'B' | 'C', number>> = { A: 15, B: 7, C: 13 };
+
 export const TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSectionCatalogEntry[] = [
   ...(['A', 'B', 'C'] as const).map(
     (letter): MockAttemptSectionCatalogEntry => ({
@@ -229,7 +235,7 @@ export const TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSection
       partCode: `LISTENING_PART_${letter}`,
       scoreGroup: 'listening',
       reportingSectionCode: ITP_LISTENING,
-      defaultDurationMinutes: letter === 'C' ? 6 : 5,
+      defaultDurationMinutes: ITP_LISTENING_MINUTES[letter],
     }),
   ),
   {
