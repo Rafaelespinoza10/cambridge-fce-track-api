@@ -70,6 +70,8 @@ async function generateDailySessionHandler(
     // client-supplied userId or sessionDate) are structurally ignored.
     const session = await generateSession.execute(payload.sub, deps.now(), {
       targetLevel: body.targetLevel,
+      // Only forwarded when sent, so B2 First clients send the same input as before.
+      ...(body.examCode !== undefined ? { examCode: body.examCode } : {}),
     });
     return successResponse({ success: true, data: session }, 201);
   } catch (err: unknown) {

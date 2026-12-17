@@ -26,6 +26,8 @@ interface CreateSessionData {
   userId: string;
   sessionDate: string;
   timezone: string;
+  /** Omitted/null = B2 First; the column stays NULL so B2 inserts are unchanged. */
+  examCode?: string | null;
   targetLevel: EnglishLevel | null;
   topic: string;
   readingTitle: string;
@@ -59,6 +61,8 @@ interface ListDailySessionHistoryFilters {
   userId: string;
   page: number;
   pageSize: number;
+  /** Omitted = B2 First (NULL exam_code), i.e. exactly the pre-existing history. */
+  examCode?: string;
 }
 
 /** Raw projection straight out of Postgres — numerics arrive as strings, normalized by the service. */
@@ -114,6 +118,7 @@ function toSafeSessionDto(session: DailySession): DailySessionSafeDto {
     knowledgeSourceNames: session.generation_metadata?.knowledgeSourceNames ?? [],
     focusSectionSlug: session.generation_metadata?.focusSectionSlug ?? null,
     focusSectionName: session.generation_metadata?.focusSectionName ?? null,
+    examCode: session.exam_code ?? 'B2_FIRST',
   };
 }
 
@@ -151,6 +156,7 @@ class DailySessionsRepository {
     const session = this.sessionRepo.create({
       user_id: data.userId,
       session_date: data.sessionDate,
+      exam_code: data.examCode ?? null,
       timezone: data.timezone,
       target_level: data.targetLevel,
       topic: data.topic,
@@ -211,11 +217,14 @@ class DailySessionsRepository {
   async findByUserAndSessionDate(
     userId: string,
     sessionDate: string,
+    examCode: string = 'B2_FIRST',
   ): Promise<DailySession | null> {
     return this.sessionRepo
       .createQueryBuilder('session')
       .where('session.user_id = :userId', { userId })
       .andWhere('session.session_date = :sessionDate', { sessionDate })
+      // Same expression as uq_daily_sessions_user_session_date (NULL = B2 First).
+      .andWhere("COALESCE(session.exam_code, 'B2_FIRST') = :examCode", { examCode })
       .andWhere('session.deleted_at IS NULL')
       .getOne();
   }
@@ -270,6 +279,9 @@ class DailySessionsRepository {
     const qb = this.sessionRepo
       .createQueryBuilder('session')
       .where('session.user_id = :userId', { userId: filters.userId })
+      .andWhere("COALESCE(session.exam_code, 'B2_FIRST') = :examCode", {
+        examCode: filters.examCode ?? 'B2_FIRST',
+      })
       .andWhere('session.deleted_at IS NULL');
 
     // getCount() clones the builder before overriding SELECT, so `qb` is

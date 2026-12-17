@@ -27,6 +27,10 @@ import {
 } from '@lib/daily-session/daily-session-jsonb-validators';
 import { renderPromptTemplate } from '@lib/llm/prompt-template';
 import { pickRandomExamTopic } from '@lib/shared/exam-topics';
+import { DEFAULT_EXAM_CODE, findExam } from '@lib/exams/exam-registry';
+import type { ExamDefinition } from '@lib/exams/exam-definition';
+import { examPromptValues } from '@lib/exams/exam-prompt';
+
 import {
   resolveDailySessionFocus,
   NO_FOCUS_INSTRUCTION,
@@ -102,7 +106,11 @@ export interface DailySessionsRepositoryPort {
     sessionId: string,
     userId: string,
   ): Promise<DailySessionSafeWithItems | null>;
-  findByUserAndSessionDate(userId: string, sessionDate: string): Promise<DailySession | null>;
+  findByUserAndSessionDate(
+    userId: string,
+    sessionDate: string,
+    examCode?: string,
+  ): Promise<DailySession | null>;
 }
 
 type GeneratedItem = CreateItemData;
@@ -145,6 +153,24 @@ const VALID_ENGLISH_LEVELS = new Set<string>(Object.values(EnglishLevel));
 function invalidInput(message: string): never {
   throw new GenerateDailySessionError(message, GenerateDailySessionErrorCode.INVALID_INPUT);
 }
+
+/** Omitted = B2 First. Only registered exams that support generation are accepted. */
+function resolveExam(input: GenerateDailySessionRequest): ExamDefinition {
+  const code = input.examCode ?? DEFAULT_EXAM_CODE;
+  const exam = typeof code === 'string' ? findExam(code) : undefined;
+  if (exam === undefined || !exam.capabilities.generation) {
+    invalidInput('examCode must be a registered exam with generation support');
+  }
+  return exam;
+}
+
+const SYSTEM_PROMPT_KEYS = [
+  'examName',
+  'examShortName',
+  'examBoard',
+  'englishVariant',
+  'vocabularyFocus',
+] as const;
 
 function resolveTargetLevel(input: GenerateDailySessionRequest): EnglishLevel {
   if (input.targetLevel === undefined) return EnglishLevel.B2;
@@ -192,12 +218,14 @@ function buildGroundingResult(
 }
 
 function buildMessages(
+  exam: ExamDefinition,
   targetLevel: EnglishLevel,
   topicHint: string,
   groundingExcerpts: string,
   focusInstruction: string,
 ): LLMChatMessage[] {
   const userPrompt = renderPromptTemplate(USER_PROMPT_TEMPLATE, {
+    ...examPromptValues(exam, ['examName']),
     topicHint,
     targetLevel,
     itemCount: String(ITEM_COUNT),
@@ -206,7 +234,10 @@ function buildMessages(
     focusInstruction,
   });
   return [
-    { role: 'system', content: SYSTEM_PROMPT.trim() },
+    {
+      role: 'system',
+      content: renderPromptTemplate(SYSTEM_PROMPT, examPromptValues(exam, SYSTEM_PROMPT_KEYS)),
+    },
     { role: 'user', content: userPrompt },
   ];
 }
@@ -519,6 +550,8 @@ export class GenerateDailySessionService {
       invalidInput('requestedAt must be a valid Date');
     }
     const targetLevel = resolveTargetLevel(input);
+    const exam = resolveExam(input);
+    const isDefaultExam = exam.code === DEFAULT_EXAM_CODE;
 
     const usersFactory = this.deps.users ?? DEFAULT_USERS_FACTORY;
     const user = await usersFactory(this.dataSource).findUserWithProfile(userId);
@@ -546,12 +579,13 @@ export class GenerateDailySessionService {
     const existing = await sessionsFactory(this.dataSource).findByUserAndSessionDate(
       userId,
       sessionDate,
+      exam.code,
     );
     if (existing !== null) {
-      return this.buildReplayResult(this.dataSource, userId, sessionDate);
+      return this.buildReplayResult(this.dataSource, userId, sessionDate, exam.code);
     }
 
-    const topicHint = pickRandomExamTopic();
+    const topicHint = pickRandomExamTopic(exam.topics);
 
     // The topic stays varied; what adapts is WHICH sub-skill the questions and
     // sentence targets lean on. Resolving to null is a normal outcome for a
@@ -559,10 +593,12 @@ export class GenerateDailySessionService {
     const resolveWeakest =
       this.deps.resolveWeakestExamPart ??
       ((id: string) => resolveWeakestExamPart(this.dataSource, id));
-    const focus = resolveDailySessionFocus(await resolveWeakest(userId));
+    // The weakest-part signal is built on B2 First exam sections, so other
+    // exams get a balanced session rather than a focus from the wrong exam.
+    const focus = isDefaultExam ? resolveDailySessionFocus(await resolveWeakest(userId)) : null;
 
     let grounding: GroundingResult = { excerptsBlock: '', knowledgeSourceNames: [] };
-    if (this.deps.searchKnowledge !== undefined) {
+    if (this.deps.searchKnowledge !== undefined && exam.capabilities.knowledgeBase) {
       // Grounding is a quality improvement, never a hard requirement — a
       // Knowledge Base miss (or an empty corpus) still lets generation
       // proceed with buildGroundingResult's "no material found" fallback.
@@ -594,6 +630,7 @@ export class GenerateDailySessionService {
     }
 
     const messages = buildMessages(
+      exam,
       targetLevel,
       topicHint,
       grounding.excerptsBlock,
@@ -632,6 +669,7 @@ export class GenerateDailySessionService {
           targetLevel,
           generated,
           generationMetadata,
+          isDefaultExam ? null : exam.code,
         ),
       );
     } catch (err: unknown) {
@@ -641,7 +679,7 @@ export class GenerateDailySessionService {
       // specific constraint counts as a replay; any other 23505 (or any
       // other error) propagates normally.
       if (isIdempotencyConstraintViolation(err)) {
-        return this.buildReplayResult(this.dataSource, userId, sessionDate);
+        return this.buildReplayResult(this.dataSource, userId, sessionDate, exam.code);
       }
       throw err;
     }
@@ -652,11 +690,12 @@ export class GenerateDailySessionService {
     source: RepositorySource,
     userId: string,
     sessionDate: string,
+    examCode: string,
   ): Promise<DailySessionSafeWithItems> {
     const factory = this.deps.dailySessions ?? DEFAULT_DAILY_SESSIONS_FACTORY;
     const repo = factory(source);
 
-    const existing = await repo.findByUserAndSessionDate(userId, sessionDate);
+    const existing = await repo.findByUserAndSessionDate(userId, sessionDate, examCode);
     if (existing === null) {
       throw new GenerateDailySessionError(
         'Idempotency conflict detected but no matching session could be found',
@@ -682,6 +721,7 @@ export class GenerateDailySessionService {
     targetLevel: EnglishLevel,
     generated: GeneratedSession,
     generationMetadata: DailySessionGenerationMetadata,
+    examCode: string | null,
   ): Promise<DailySessionSafeWithItems> {
     const factory = this.deps.dailySessions ?? DEFAULT_DAILY_SESSIONS_FACTORY;
     const repo = factory(manager);
@@ -690,6 +730,8 @@ export class GenerateDailySessionService {
       userId,
       sessionDate,
       timezone,
+      // Only set for non-B2 exams, so a B2 First insert is exactly as before.
+      ...(examCode !== null ? { examCode } : {}),
       targetLevel,
       topic: generationMetadata.topic ?? 'general',
       readingTitle: generated.readingTitle,

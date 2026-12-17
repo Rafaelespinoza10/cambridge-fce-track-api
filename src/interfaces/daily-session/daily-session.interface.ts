@@ -9,6 +9,8 @@ import type {
 
 export interface GenerateDailySessionRequest {
   targetLevel?: EnglishLevel;
+  /** Omitted = B2_FIRST (unchanged behaviour). */
+  examCode?: string;
 }
 
 /** Never carries generationMetadata, userId, timezone or soft-delete fields. */
@@ -36,6 +38,8 @@ export interface DailySessionSafeDto {
    */
   focusSectionSlug: string | null;
   focusSectionName: string | null;
+  /** The exam this session prepares for (B2_FIRST for every legacy session). */
+  examCode?: string;
 }
 
 /** Never carries answerKey or explanation — those stay server-side until submit/evaluation. */

@@ -24,6 +24,8 @@ import { isDailySessionAnswerPayload } from '@lib/daily-session/daily-session-js
 import { gradeItem, roundToTwoDecimals } from '@lib/daily-session/daily-session-grading';
 import { buildDailySessionSubmissionResultDto } from '@lib/daily-session/daily-session-submission-dto';
 import { renderPromptTemplate } from '@lib/llm/prompt-template';
+import { DEFAULT_EXAM_CODE, findExam, getExam } from '@lib/exams/exam-registry';
+import { examPromptValues } from '@lib/exams/exam-prompt';
 import { DailySessionsRepository } from '@repositories/daily-session/daily-sessions.repository';
 import type { DailySessionWithAnswerKeysForEvaluation } from '@repositories/daily-session/daily-sessions.repository';
 import { DailySessionSubmissionsRepository } from '@repositories/daily-session/daily-session-submissions.repository';
@@ -228,6 +230,7 @@ function validateSentenceSubmissions(
 }
 
 function buildMessages(
+  examCode: string,
   targetLevel: string,
   submissions: ValidatedSentenceSubmission[],
 ): LLMChatMessage[] {
@@ -243,7 +246,17 @@ function buildMessages(
     targetsWithSentences,
   });
   return [
-    { role: 'system', content: SYSTEM_PROMPT.trim() },
+    {
+      role: 'system',
+      content: renderPromptTemplate(
+        SYSTEM_PROMPT,
+        // An exam no longer registered falls back to B2 First wording.
+        examPromptValues(findExam(examCode) ?? getExam(DEFAULT_EXAM_CODE), [
+          'examName',
+          'usageStandard',
+        ]),
+      ),
+    },
     { role: 'user', content: userPrompt },
   ];
 }
@@ -537,7 +550,11 @@ export class SubmitDailySessionSubmissionService {
       input.sentenceSubmissions,
       session.sentence_targets,
     );
-    const messages = buildMessages(session.target_level ?? '(not specified)', validatedSentences);
+    const messages = buildMessages(
+      session.exam_code ?? DEFAULT_EXAM_CODE,
+      session.target_level ?? '(not specified)',
+      validatedSentences,
+    );
 
     let raw: unknown;
     try {

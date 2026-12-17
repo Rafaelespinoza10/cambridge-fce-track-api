@@ -52,6 +52,10 @@ export interface ExamPromptNames {
   englishVariant: string;
   /** What generated practice exercises are called, e.g. 'Reading and Use of English'. */
   exerciseScope: string;
+  /** Daily session: what kind of vocabulary the sentence-writing targets are. */
+  vocabularyFocus: string;
+  /** Daily session grading: the standard a correct usage must meet. */
+  usageStandard: string;
 }
 
 /** Where curated Listening content lives for this exam. */

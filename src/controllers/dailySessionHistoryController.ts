@@ -48,6 +48,7 @@ async function listDailySessionHistoryHandler(
     const history = await listHistory.execute(payload.sub, {
       page: query.page ?? undefined,
       pageSize: query.pageSize ?? undefined,
+      ...(query.examCode ? { examCode: query.examCode } : {}),
     });
     return successResponse({ success: true, data: history }, 200);
   } catch (err: unknown) {
