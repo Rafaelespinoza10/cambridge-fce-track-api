@@ -220,10 +220,11 @@ function itpReadingPassage(n: number): MockAttemptSectionCatalogEntry {
 
 /**
  * The audio paces Listening, so each part's timer must cover a full curated
- * recording of that part (e.g. Test 1: A 13:55, B 6:19, C 11:41) plus the
- * time to answer the last question. Sums to the real 35 minutes.
+ * recording of that part plus time to answer its last question. Longest
+ * curated parts so far: A 14:51, B 6:19, C 11:41. 36 minutes in all (the real
+ * section is ~35): a minute of slack is better than cutting the audio.
  */
-const ITP_LISTENING_MINUTES: Readonly<Record<'A' | 'B' | 'C', number>> = { A: 15, B: 7, C: 13 };
+const ITP_LISTENING_MINUTES: Readonly<Record<'A' | 'B' | 'C', number>> = { A: 16, B: 7, C: 13 };
 
 export const TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSectionCatalogEntry[] = [
   ...(['A', 'B', 'C'] as const).map(
