@@ -266,6 +266,29 @@ export const GENERATABLE_PARTS: Record<string, GeneratablePart> = {
 };
 
 /**
+ * Generatable parts per exam, keyed by taskType. taskType alone is NOT unique
+ * across exams (e.g. `multiple_choice` exists in several), so lookups driven
+ * by client input must go through findGeneratablePart. GENERATABLE_PARTS
+ * above stays the B2 First table for the weakness-driven services.
+ */
+export const GENERATABLE_PARTS_BY_EXAM: Readonly<
+  Record<string, Readonly<Record<string, GeneratablePart>>>
+> = {
+  B2_FIRST: GENERATABLE_PARTS,
+};
+
+export function findGeneratablePart(
+  examCode: string,
+  taskType: string,
+): GeneratablePart | undefined {
+  const parts = Object.prototype.hasOwnProperty.call(GENERATABLE_PARTS_BY_EXAM, examCode)
+    ? GENERATABLE_PARTS_BY_EXAM[examCode]
+    : undefined;
+  if (parts === undefined) return undefined;
+  return Object.prototype.hasOwnProperty.call(parts, taskType) ? parts[taskType] : undefined;
+}
+
+/**
  * The taskTypes whose mistake is "about a word" (see @lib/mistakes/mistake-
  * concept-key.ts LEXICAL_TASK_TYPES, which this mirrors) — the only ones
  * Practice My Mistakes can meaningfully target, since every other

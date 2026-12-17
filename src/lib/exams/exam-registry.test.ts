@@ -41,3 +41,14 @@ describe('exam summary', () => {
     assert.equal(writing.defaultItemCount, null);
   });
 });
+
+describe('generatable parts by exam', () => {
+  it('resolves by (examCode, taskType) and rejects unknown/prototype keys', async () => {
+    const { findGeneratablePart } = await import('../practice/generate-practice-exercise-core');
+    assert.equal(findGeneratablePart('B2_FIRST', 'open_cloze')?.partCode, 'UOE_PART_2');
+    assert.equal(findGeneratablePart('OTHER_EXAM', 'open_cloze'), undefined);
+    assert.equal(findGeneratablePart('B2_FIRST', 'nope'), undefined);
+    assert.equal(findGeneratablePart('B2_FIRST', 'constructor'), undefined);
+    assert.equal(findGeneratablePart('__proto__', 'open_cloze'), undefined);
+  });
+});
