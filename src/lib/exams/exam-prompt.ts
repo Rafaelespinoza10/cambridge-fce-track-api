@@ -11,7 +11,9 @@ export type ExamPromptKey =
   | 'examShortName'
   | 'examBoard'
   | 'englishVariant'
-  | 'exerciseScope';
+  | 'exerciseScope'
+  | 'vocabularyFocus'
+  | 'usageStandard';
 
 export function examPromptValues<K extends ExamPromptKey>(
   exam: ExamDefinition,
@@ -23,6 +25,8 @@ export function examPromptValues<K extends ExamPromptKey>(
     examBoard: exam.prompt.board,
     englishVariant: exam.prompt.englishVariant,
     exerciseScope: exam.prompt.exerciseScope,
+    vocabularyFocus: exam.prompt.vocabularyFocus,
+    usageStandard: exam.prompt.usageStandard,
   };
   const out = {} as Record<K, string>;
   for (const key of keys) out[key] = all[key];

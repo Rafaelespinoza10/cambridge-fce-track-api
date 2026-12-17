@@ -1,4 +1,4 @@
-Generate a new Cambridge B2 First (FCE) daily study session for:
+Generate a new {{examName}} daily study session for:
 
 Topic area: {{topicHint}}
 Target CEFR level: {{targetLevel}}

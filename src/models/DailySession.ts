@@ -35,6 +35,10 @@ export class DailySession {
   @Column({ type: 'varchar', length: 100 })
   timezone: string;
 
+  /** NULL = B2 First (every row created before sessions were exam-scoped). */
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  exam_code: string | null;
+
   @Column({
     type: 'enum',
     enum: EnglishLevel,

@@ -33,6 +33,8 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       board: 'Cambridge',
       englishVariant: 'British',
       exerciseScope: 'Reading and Use of English',
+      vocabularyFocus: 'genuinely useful B2-level vocabulary or collocations',
+      usageStandard: 'a natural B2-level collocation',
     },
     scoring: { scaleLabel: 'Cambridge English Scale', min: 100, max: 190, estimate: estimateB2FirstResult, levelBands: LEVEL_BANDS },
     topics: EXAM_TOPICS,
@@ -61,6 +63,9 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       board: 'ETS',
       englishVariant: 'American',
       exerciseScope: 'Structure and Written Expression',
+      vocabularyFocus:
+        'genuinely useful academic vocabulary or collocations of the kind TOEFL ITP passages and lectures use',
+      usageStandard: 'a natural collocation appropriate to academic English',
     },
     // Approximation only (raw->scaled tables are not public); see the estimator.
     scoring: {

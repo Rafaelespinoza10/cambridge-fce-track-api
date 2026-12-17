@@ -1,4 +1,5 @@
 import { DailySessionSubmissionStatus } from '../../models/enums';
+import { findExam } from '@lib/exams/exam-registry';
 import type {
   ListDailySessionHistoryResult,
   DailySessionHistoryRow,
@@ -26,6 +27,8 @@ export class ListDailySessionHistoryError extends Error {
 export interface ListDailySessionHistoryRawQuery {
   page?: string;
   pageSize?: string;
+  /** Omitted = B2 First history, exactly as before. */
+  examCode?: string;
 }
 
 export interface DailySessionsHistoryRepositoryPort {
@@ -33,6 +36,7 @@ export interface DailySessionsHistoryRepositoryPort {
     userId: string;
     page: number;
     pageSize: number;
+    examCode?: string;
   }): Promise<ListDailySessionHistoryResult>;
 }
 
@@ -86,10 +90,15 @@ export class ListDailySessionHistoryService {
     const pageSize = parsePositiveInt(rawQuery.pageSize, 'pageSize', DEFAULT_PAGE_SIZE);
     if (pageSize > MAX_PAGE_SIZE) invalidInput(`pageSize must be at most ${MAX_PAGE_SIZE}`);
 
+    if (rawQuery.examCode !== undefined && findExam(rawQuery.examCode) === undefined) {
+      invalidInput('examCode must be a registered exam');
+    }
+
     const { rows, totalItems } = await this.deps.repository.listHistoryByUser({
       userId,
       page,
       pageSize,
+      ...(rawQuery.examCode !== undefined ? { examCode: rawQuery.examCode } : {}),
     });
 
     return {
