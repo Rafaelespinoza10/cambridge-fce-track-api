@@ -53,24 +53,44 @@ sentence + 25 error identification). Level 2 is a different, shorter format
 All objective, so no rubric/LLM grading. Content is AI-generated practice,
 not official ETS material (state this in API metadata/UI).
 
-## PR roadmap (each ≤ ~400 changed lines, merges into `develop`)
+## Status (updated 2026-12-16)
 
-| # | PR | Behaviour change |
-|---|----|---|
-| 0 | This plan | none |
-| 1 | `ExamDefinition` + registry (B2 First registered, adapter over existing practice catalog) + tests | none (no consumers yet) |
-| 2 | `GET /practice/exams` — list registered exams/papers/parts/capabilities (clients discover exams) | additive endpoint |
-| 3 | Prompt context injection: replace hardcoded "Cambridge B2 First" strings in practice/daily-session/writing prompts with `exam.contentLabel` and per-exam topics | none for B2 First |
-| 4 | Generation registry keyed by `(examCode, taskType)` instead of `taskType` only (`GENERATABLE_PARTS`) | none |
-| 5 | Scoring strategy: move `estimate-mock-level` behind `exam.scoring`; remove `ExamType.B2_FIRST` guards in mocks/progress repos and `get-mock-attempt-result` | none |
-| 6 | Migration: add `TOEFL_ITP` to `target_exam_enum` and `exam_type_enum`; register `ExamDefinition` for it with catalog (Structure / Reading / Listening parts) — not yet generatable | additive |
-| 7 | TOEFL ITP prompts + generation: Structure (complete-the-sentence, error identification) | additive |
-| 8 | TOEFL ITP Reading generation (passage + MCQ) | additive |
-| 9 | TOEFL ITP scaled-score estimation (310–677) as a clearly labeled approximation + mock catalog entry | additive |
-| 10 | TOEFL ITP Listening (curated sources and/or TTS) | additive, may need infra |
-| 11 | Exam-scoped progress/daily-session/mistake-bank (examCode filter on queries) | additive |
+| # | PR | State |
+|---|----|-------|
+| 0 | Plan | merged #108 |
+| 1 | `ExamDefinition` + registry | merged #109 |
+| 2 | `GET /practice/exams` | merged #110 |
+| 3 | Exam-agnostic practice prompts | merged #111 |
+| 4 | Generatable parts by `(examCode, taskType)` | merged #112 |
+| 5 | Scoring strategy (`scoring.estimate`) | merged #113 |
+| 6 | TOEFL ITP registered (enum migration, catalogs) | merged #114 |
+| 7 | ITP Structure + Written Expression generation | merged #115 |
+| 8 | ITP Reading Comprehension generation | merged #116 |
+| 9 | ITP score/CEFR estimate (labeled approximation) | merged #117 |
 
-PRs 1–5 are the refactor that makes "any paper" possible; 6+ are TOEFL ITP.
+### Using TOEFL ITP today
+
+Run migration `1788300000000-AddToeflItpExam` first. Then `POST /practice/exercises`
+with `examCode: TOEFL_ITP` and one of:
+
+- `STRUCTURE_WRITTEN_EXPRESSION` / `STRUCTURE` / `incomplete_sentence`
+- `STRUCTURE_WRITTEN_EXPRESSION` / `WRITTEN_EXPRESSION` / `error_identification`
+- `READING_COMPREHENSION` / `READING_PASSAGES` / `reading_passage_mcq`
+
+Attempts, grading (deterministic single choice), the Mistake Bank (unknown
+task types fall back to item-keyed concepts) and `GET /practice/exams` work
+unchanged. `GET /practice/exams` tells a client which parts are generatable.
+
+### Remaining work (not started)
+
+- **ITP Listening** (needs audio: curated sources and/or TTS; infra decision).
+- **Timed full ITP mock attempts**: `StartMockAttempt`/mock-attempt catalog and
+  paper groups are still B2-only; the estimator (PR 9) is ready for them.
+- **Exam-scoped progress, daily session, flashcard/mistake/writing prompts**:
+  progress repo, daily-session and flashcard prompts still assume B2 First.
+- Confirm the ITP per-part item split (Listening 30/8/12, Structure 15/25) and
+  which CEFR cut-score set ETS considers current, from the official practice
+  test volumes.
 
 ## Out of scope / risks
 
