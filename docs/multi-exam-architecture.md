@@ -31,17 +31,27 @@ papers/parts    the practice catalog (already exists per exam)
 capabilities    { generation, llmGraded, listening, speaking, knowledgeBase }
 ```
 
-## TOEFL ITP facts to encode (verify against ETS before shipping content)
+## TOEFL ITP facts (Level 1, verified against ets.org on 2026-12-16)
 
-| Section | Items | Time |
-|---|---|---|
-| Listening Comprehension (parts A/B/C) | 50 | ~35 min |
-| Structure & Written Expression (Structure 15, Written Expression 25) | 40 | 25 min |
-| Reading Comprehension | 50 | 55 min |
+| Section | Items | Time | Section score |
+|---|---|---|---|
+| Listening Comprehension (Parts A, B, C: short conversations, longer conversations, talks) | 50 | 35 min | 31-68 |
+| Structure and Written Expression (complete the sentence + identify the error) | 40 | 25 min | 31-68 |
+| Reading Comprehension | 50 | 55 min | 31-67 |
 
-Total scaled score 310–677 (sections 31–68). All objective, no Speaking or
-Writing → no rubric grading needed. Content is AI-generated practice, not
-official ETS material (state this in the API metadata/UI).
+Total: 140 items, 115 min, scaled total 310-677. Every item is multiple choice
+with 4 options. Source: <https://www.ets.org/toefl/itp/test-content.html> and
+the ETS test-taker handbook. A separate Speaking test exists only for the
+digital Level 1/2 and is out of scope.
+
+**Not verified by ETS pages (treat as defaults, confirm with the official
+practice-test volumes before hard-coding):** the per-part item split inside
+Listening (commonly 30/8/12) and inside Structure (commonly 15 complete-the-
+sentence + 25 error identification). Level 2 is a different, shorter format
+(20-50 section scores) and is NOT what this plan targets.
+
+All objective, so no rubric/LLM grading. Content is AI-generated practice,
+not official ETS material (state this in API metadata/UI).
 
 ## PR roadmap (each ≤ ~400 changed lines, merges into `develop`)
 
@@ -49,7 +59,7 @@ official ETS material (state this in the API metadata/UI).
 |---|----|---|
 | 0 | This plan | none |
 | 1 | `ExamDefinition` + registry (B2 First registered, adapter over existing practice catalog) + tests | none (no consumers yet) |
-| 2 | `GET /exams` — list registered exams/papers/parts/capabilities (clients discover exams) | additive endpoint |
+| 2 | `GET /practice/exams` — list registered exams/papers/parts/capabilities (clients discover exams) | additive endpoint |
 | 3 | Prompt context injection: replace hardcoded "Cambridge B2 First" strings in practice/daily-session/writing prompts with `exam.contentLabel` and per-exam topics | none for B2 First |
 | 4 | Generation registry keyed by `(examCode, taskType)` instead of `taskType` only (`GENERATABLE_PARTS`) | none |
 | 5 | Scoring strategy: move `estimate-mock-level` behind `exam.scoring`; remove `ExamType.B2_FIRST` guards in mocks/progress repos and `get-mock-attempt-result` | none |

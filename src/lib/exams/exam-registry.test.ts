@@ -26,3 +26,18 @@ describe('exam registry', () => {
     assert.throws(() => getExam('NOPE'), /Unknown exam code/);
   });
 });
+
+describe('exam summary', () => {
+  it('projects papers/parts without leaking the topic bank', async () => {
+    const { toExamSummary } = await import('./exam-summary');
+    const summary = toExamSummary(getExam('B2_FIRST'));
+    assert.equal(summary.code, 'B2_FIRST');
+    assert.ok(!('topics' in summary));
+    const part = summary.papers[0]!.parts[0]!;
+    assert.equal(part.generationSupported, true);
+    assert.equal(typeof part.defaultItemCount, 'number');
+    const writing = summary.papers.find((p) => p.code === 'PAPER_2')!.parts[0]!;
+    assert.equal(writing.generationSupported, false);
+    assert.equal(writing.defaultItemCount, null);
+  });
+});
