@@ -8,7 +8,6 @@ import {
   MockAttemptStatus,
   MockAttemptSectionStatus,
   MockAttemptSectionContentType,
-  ExamType,
 } from '@models/enums';
 import type { EnglishLevel } from '@models/enums';
 import type { MockAttempt } from '@models/MockAttempt';
@@ -29,7 +28,7 @@ import {
   type MockAttemptPaperGroup,
   type MockAttemptPaperScoreDto,
 } from '@lib/mocks/mock-attempt-paper-scores';
-import { estimateB2FirstResult } from '@lib/mocks/estimate-mock-level';
+import { findExam } from '@lib/exams/exam-registry';
 import { toMockAttemptSafeDto } from '@lib/mocks/mock-attempt-dto';
 import type { MockAttemptSafeDto } from '../../interfaces/mocks/mock-attempt.interface';
 
@@ -193,8 +192,8 @@ export class GetMockAttemptResultService {
   /**
    * Only meaningful once every section is graded (attempt.status ===
    * 'completed' — an abandoned attempt may be missing whole papers) and
-   * only for B2 First (the only exam type estimateB2FirstResult has
-   * published boundaries for). Scoped to whatever papers were actually
+   * only for exams whose registry entry defines scoring.estimate (today B2
+   * First, the only one with published boundaries). Scoped to whatever papers were actually
    * covered via computeCoveredOverallPercentage — same as
    * SubmitMockAttemptService, which persists this same estimate onto the
    * MockTest — so a partial sitting (Use of English only, ...) still gets a
@@ -205,11 +204,12 @@ export class GetMockAttemptResultService {
     paperScores: Record<MockAttemptPaperGroup, MockAttemptPaperScoreDto>,
   ) {
     if (attempt.status !== MockAttemptStatus.COMPLETED) return null;
-    if (attempt.exam_type !== ExamType.B2_FIRST) return null;
+    const estimateScore = findExam(attempt.exam_type)?.scoring.estimate;
+    if (estimateScore === undefined) return null;
 
     const overallPercentage = computeCoveredOverallPercentage(paperScores);
     if (overallPercentage === null) return null;
-    return estimateB2FirstResult(overallPercentage);
+    return estimateScore(overallPercentage);
   }
 
   private async buildSectionDetail(
