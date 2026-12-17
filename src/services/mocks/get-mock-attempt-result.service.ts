@@ -25,6 +25,7 @@ import {
 import {
   computeMockAttemptPaperScores,
   computeCoveredOverallPercentage,
+  getPaperGroupsForExam,
   type MockAttemptPaperGroup,
   type MockAttemptPaperScoreDto,
 } from '@lib/mocks/mock-attempt-paper-scores';
@@ -207,7 +208,10 @@ export class GetMockAttemptResultService {
     const estimateScore = findExam(attempt.exam_type)?.scoring.estimate;
     if (estimateScore === undefined) return null;
 
-    const overallPercentage = computeCoveredOverallPercentage(paperScores);
+    const overallPercentage = computeCoveredOverallPercentage(
+      paperScores,
+      getPaperGroupsForExam(attempt.exam_type),
+    );
     if (overallPercentage === null) return null;
     return estimateScore(overallPercentage);
   }

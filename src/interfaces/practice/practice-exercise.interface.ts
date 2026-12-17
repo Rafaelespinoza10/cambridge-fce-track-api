@@ -7,6 +7,11 @@ export interface GeneratePracticeExerciseRequest {
   partCode: string;
   taskType: string;
   targetLevel?: EnglishLevel;
+  /**
+   * Internal only (timed-mock sections that need the real section length).
+   * The HTTP controller does not forward it; omitted = catalog default.
+   */
+  itemCount?: number;
   /** Client-supplied. Same key + same user replays the persisted exercise instead of calling the LLM again. */
   idempotencyKey: string;
 }

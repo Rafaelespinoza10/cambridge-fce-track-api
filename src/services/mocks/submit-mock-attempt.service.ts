@@ -10,8 +10,10 @@ import { toMockAttemptSafeDto } from '@lib/mocks/mock-attempt-dto';
 import {
   computeMockAttemptPaperScores,
   computeCoveredOverallPercentage,
-  PAPER_GROUPS,
+  getPaperGroupLabelForExam,
+  getPaperGroupsForExam,
 } from '@lib/mocks/mock-attempt-paper-scores';
+import { findMockAttemptSectionCatalogEntry } from '@lib/mocks/mock-attempt-catalog';
 import type { MockAttemptPaperGroup } from '@lib/mocks/mock-attempt-paper-scores';
 import { findExam } from '@lib/exams/exam-registry';
 import type { ExamScoreEstimate } from '@lib/exams/exam-definition';
@@ -82,6 +84,46 @@ const PAPER_GROUP_LABELS: Record<MockAttemptPaperGroup, string> = {
   listening: 'Listening',
 };
 
+/** B2 First keeps its original wording; other exams name their own board. */
+function buildMockNotes(isFullMock: boolean, examCode: string): string {
+  const board = examCode === 'B2_FIRST' ? 'Cambridge' : (findExam(examCode)?.prompt.board ?? 'official');
+  return isFullMock
+    ? `Generated automatically from a live timed mock attempt. Score and level are an approximation, not an official ${board} result.`
+    : `Generated automatically from a scoped timed mock attempt. Covers only part of the exam, so the score and level are an approximation based solely on the paper(s) covered, not an official ${board} result.`;
+}
+
+/**
+ * B2 First stores one MockSectionScore per attempt section (its section codes
+ * are already MOCK_EXAM_CATALOG codes). Exams whose catalog entries carry a
+ * reportingSectionCode (TOEFL ITP) roll their fine-grained sections up into
+ * those codes, so the MockTest matches the exam's reporting catalog.
+ */
+function toReportingSections(
+  sections: MockAttemptSection[],
+): Pick<MockAttemptSection, 'section_code' | 'raw_score' | 'max_score'>[] {
+  const out: Pick<MockAttemptSection, 'section_code' | 'raw_score' | 'max_score'>[] = [];
+  const byCode = new Map<string, { raw: number | null; max: number | null }>();
+  for (const s of sections) {
+    const code = findMockAttemptSectionCatalogEntry(s.section_code)?.reportingSectionCode;
+    if (code === undefined) {
+      out.push(s);
+      continue;
+    }
+    const acc = byCode.get(code) ?? { raw: null, max: null };
+    if (s.raw_score !== null) acc.raw = (acc.raw ?? 0) + Number(s.raw_score);
+    if (s.max_score !== null) acc.max = (acc.max ?? 0) + Number(s.max_score);
+    byCode.set(code, acc);
+  }
+  for (const [code, acc] of byCode) {
+    out.push({
+      section_code: code,
+      raw_score: acc.raw === null ? null : String(acc.raw),
+      max_score: acc.max === null ? null : String(acc.max),
+    } as Pick<MockAttemptSection, 'section_code' | 'raw_score' | 'max_score'>);
+  }
+  return out;
+}
+
 /**
  * Names the MockTest after what was actually sat, so a scoped attempt is
  * recognisable in the mock history instead of every row reading "Full Timed
@@ -92,10 +134,13 @@ function buildMockName(
   isFullMock: boolean,
   coveredGroups: MockAttemptPaperGroup[],
   submittedAt: Date,
+  examCode: string,
 ): string {
   const date = submittedAt.toISOString().slice(0, 10);
   if (isFullMock) return `Full Timed Mock — ${date}`;
-  const label = coveredGroups.map((group) => PAPER_GROUP_LABELS[group]).join(' + ');
+  const label = coveredGroups
+    .map((group) => getPaperGroupLabelForExam(examCode, group) ?? PAPER_GROUP_LABELS[group])
+    .join(' + ');
   return `${label} Timed Mock — ${date}`;
 }
 
@@ -185,8 +230,9 @@ export class SubmitMockAttemptService {
     // isFullMock/coveredGroups still drive mockType and the display name;
     // they no longer gate whether an estimate gets computed at all.
     const paperScores = computeMockAttemptPaperScores(sections);
-    const coveredGroups = PAPER_GROUPS.filter((group) => paperScores[group].percentage !== null);
-    const isFullMock = coveredGroups.length === PAPER_GROUPS.length;
+    const examGroups = getPaperGroupsForExam(attempt.exam_type);
+    const coveredGroups = examGroups.filter((group) => paperScores[group].percentage !== null);
+    const isFullMock = coveredGroups.length === examGroups.length;
 
     // A scoped attempt (Writing only, Listening only, ...) still gets an
     // estimated score/level — just one scoped to whatever papers were
@@ -199,7 +245,7 @@ export class SubmitMockAttemptService {
     let estimatedLevel: ExamScoreEstimate['estimatedLevel'] | null = null;
     const estimateScore = findExam(attempt.exam_type)?.scoring.estimate;
     if (estimateScore !== undefined) {
-      const overallPercentage = computeCoveredOverallPercentage(paperScores);
+      const overallPercentage = computeCoveredOverallPercentage(paperScores, examGroups);
       if (overallPercentage !== null) {
         const estimate = estimateScore(overallPercentage);
         estimatedStandardizedScore = estimate.estimatedScore;
@@ -209,23 +255,21 @@ export class SubmitMockAttemptService {
 
     const mockTest = await mocksRepo.createMock({
       userId,
-      name: buildMockName(isFullMock, coveredGroups, submittedAt),
+      name: buildMockName(isFullMock, coveredGroups, submittedAt, attempt.exam_type),
       examType: attempt.exam_type,
       mockType: isFullMock ? MockType.FULL : MockType.PARTIAL,
       takenAt: submittedAt,
       estimatedStandardizedScore,
       scoreScale: getMockExamCatalog(attempt.exam_type).scoreScale,
       estimatedLevel,
-      notes: isFullMock
-        ? 'Generated automatically from a live timed mock attempt. Score and level are an approximation, not an official Cambridge result.'
-        : 'Generated automatically from a scoped timed mock attempt. Covers only part of the exam, so the score and level are an approximation based solely on the paper(s) covered, not an official Cambridge result.',
+      notes: buildMockNotes(isFullMock, attempt.exam_type),
     });
 
     const sectionCodes = sections.map((s) => s.section_code);
     const examSectionIds = await mocksRepo.resolveExamSectionIds(attempt.exam_type, sectionCodes);
 
     await mocksRepo.createSections(
-      sections.map((s) => {
+      toReportingSections(sections).map((s) => {
         const rawScore = s.raw_score !== null ? Number(s.raw_score) : null;
         const maxScore = s.max_score !== null ? Number(s.max_score) : null;
         const percentage =

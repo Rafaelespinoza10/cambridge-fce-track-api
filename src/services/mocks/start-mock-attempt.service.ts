@@ -6,6 +6,8 @@ import type { MockAttempt } from '@models/MockAttempt';
 import type { MockAttemptSection } from '@models/MockAttemptSection';
 import {
   getMockAttemptSectionCatalogForScope,
+  getMockAttemptScopesForExam,
+  hasMockAttemptCatalog,
   isMockAttemptScope,
   MOCK_ATTEMPT_SCOPES,
 } from '@lib/mocks/mock-attempt-catalog';
@@ -94,11 +96,12 @@ export class StartMockAttemptService {
     if (!(startedAt instanceof Date) || Number.isNaN(startedAt.getTime())) {
       invalidInput('startedAt must be a valid Date');
     }
-    if (examType !== ExamType.B2_FIRST) {
-      invalidInput('Only B2_FIRST timed mocks are supported today');
+    if (!hasMockAttemptCatalog(examType)) {
+      invalidInput('Only B2_FIRST and TOEFL_ITP timed mocks are supported today');
     }
-    if (!isMockAttemptScope(scope)) {
-      invalidInput(`scope must be one of: ${MOCK_ATTEMPT_SCOPES.join(', ')}`);
+    if (!isMockAttemptScope(scope, examType)) {
+      const scopes = examType === ExamType.B2_FIRST ? MOCK_ATTEMPT_SCOPES : getMockAttemptScopesForExam(examType);
+      invalidInput(`scope must be one of: ${scopes.join(', ')}`);
     }
 
     return this.executeWithRetry(userId, examType, startedAt, scope, 0);
@@ -141,6 +144,14 @@ export class StartMockAttemptService {
 
     const active = await repo.findActiveByUser(userId);
     if (active !== null) {
+      // One live attempt per user. Resuming an attempt of a different exam
+      // would hand the client sections it cannot render, so refuse instead
+      // (never reachable for a B2-only client).
+      if (active.exam_type !== examType) {
+        invalidInput(
+          `A ${active.exam_type} mock attempt is already in progress; submit or abandon it first`,
+        );
+      }
       return this.buildResult(manager, active, true);
     }
 
@@ -148,7 +159,7 @@ export class StartMockAttemptService {
     // client is told `resumed: true` and can read the real shape off the
     // sections it gets back. Starting a second, differently-scoped attempt
     // while one is live is exactly what the active-attempt constraint forbids.
-    const sections: CreateAttemptSectionSeed[] = getMockAttemptSectionCatalogForScope(scope).map(
+    const sections: CreateAttemptSectionSeed[] = getMockAttemptSectionCatalogForScope(scope, examType).map(
       (entry) => ({
         sectionCode: entry.sectionCode,
         contentType: entry.contentType,

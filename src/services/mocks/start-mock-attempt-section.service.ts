@@ -53,6 +53,7 @@ export interface GeneratePracticeExercisePort {
       partCode: string;
       taskType: string;
       idempotencyKey: string;
+      itemCount?: number;
     },
   ): Promise<PracticeExerciseSafeWithItems>;
 }
@@ -270,6 +271,8 @@ export class StartMockAttemptSectionService {
         partCode: catalogEntry.partCode,
         taskType: catalogEntry.taskType ?? invalidInput('taskType is required for this section'),
         idempotencyKey,
+        // Only full-length TOEFL ITP sections set this; B2 First sends the same request as before.
+        ...(catalogEntry.itemCount !== undefined ? { itemCount: catalogEntry.itemCount } : {}),
       });
       const timeLimitSecondsOverride =
         catalogEntry.scoreGroup === 'useOfEnglish'
@@ -308,7 +311,9 @@ export class StartMockAttemptSectionService {
       );
       if (picked === null) {
         throw new StartMockAttemptSectionError(
-          `No curated Listening content is available yet for ${catalogEntry.partCode}. An admin needs to register a YouTube source for this part first.`,
+          catalogEntry.examCode === 'B2_FIRST'
+            ? `No curated Listening content is available yet for ${catalogEntry.partCode}. An admin needs to register a YouTube source for this part first.`
+            : `No curated Listening content is available yet for ${catalogEntry.examCode} ${catalogEntry.partCode}. An admin needs to import a curated source for this part first.`,
           StartMockAttemptSectionErrorCode.LISTENING_NOT_CURATED,
         );
       }

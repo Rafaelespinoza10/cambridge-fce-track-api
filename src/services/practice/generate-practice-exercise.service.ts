@@ -77,6 +77,8 @@ interface NormalizedRequest {
   timeLimitSeconds: number | null;
 }
 
+const MAX_ITEM_COUNT_OVERRIDE = 25;
+
 function normalizeRequest(input: GeneratePracticeExerciseRequest): NormalizedRequest {
   if (typeof input.taskType !== 'string') invalidInput('taskType must be a string');
 
@@ -114,15 +116,29 @@ function normalizeRequest(input: GeneratePracticeExerciseRequest): NormalizedReq
     part.paperCode,
     part.partCode,
   );
-  const itemCount = catalogPart?.defaultItemCount;
-  if (itemCount === undefined) {
+  const defaultItemCount = catalogPart?.defaultItemCount;
+  if (defaultItemCount === undefined) {
     // Unreachable given GENERATABLE_PARTS is kept in sync with the catalog,
     // but fail loudly instead of generating an exercise with no item count.
     invalidInput('no default item count registered for this part');
   }
+  // Internal override (full-length timed mock sections). The HTTP controller
+  // never forwards it, so client requests always get the catalog default.
+  let itemCount = defaultItemCount;
+  if (input.itemCount !== undefined) {
+    if (
+      typeof input.itemCount !== 'number' ||
+      !Number.isInteger(input.itemCount) ||
+      input.itemCount < 1 ||
+      input.itemCount > MAX_ITEM_COUNT_OVERRIDE
+    ) {
+      invalidInput(`itemCount must be an integer between 1 and ${MAX_ITEM_COUNT_OVERRIDE}`);
+    }
+    itemCount = input.itemCount;
+  }
   const timeLimitSeconds =
     catalogPart?.defaultDurationMinutes !== undefined
-      ? catalogPart.defaultDurationMinutes * 60
+      ? Math.round((catalogPart.defaultDurationMinutes * 60 * itemCount) / defaultItemCount)
       : null;
 
   return { part, targetLevel, itemCount, timeLimitSeconds };

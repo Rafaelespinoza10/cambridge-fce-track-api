@@ -974,3 +974,45 @@ describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () =
     assert.equal(calls.createExercise.length, 0);
   });
 });
+
+describe('GeneratePracticeExerciseService.execute — internal itemCount override', () => {
+  const structureRequest = (itemCount?: number): GeneratePracticeExerciseRequest => ({
+    examCode: 'TOEFL_ITP',
+    paperCode: 'STRUCTURE_WRITTEN_EXPRESSION',
+    partCode: 'STRUCTURE',
+    taskType: 'incomplete_sentence',
+    idempotencyKey: IDEMPOTENCY_KEY,
+    ...(itemCount !== undefined ? { itemCount } : {}),
+  });
+  const response = (n: number) => ({
+    title: 'Structure',
+    instructions: 'Choose the best answer.',
+    stimulus: null,
+    items: Array.from({ length: n }, (_, i) => mcqItem(i + 1)),
+  });
+
+  it('generates the requested size and scales the time limit', async () => {
+    let userPrompt = '';
+    const { service, calls } = makeService(async (messages) => {
+      userPrompt = messages[1]?.content ?? '';
+      return response(15);
+    });
+    await service.execute(USER_ID, structureRequest(15));
+    assert.equal(calls.createExercise[0]?.itemCount, 15);
+    assert.equal(calls.createExercise[0]?.timeLimitSeconds, 9 * 60);
+    assert.match(userPrompt, /Number of items: 15/);
+  });
+
+  it('keeps the catalog default when omitted and rejects out-of-range values', async () => {
+    const { service, calls } = makeService(async () => response(10));
+    await service.execute(USER_ID, structureRequest());
+    assert.equal(calls.createExercise[0]?.itemCount, 10);
+    for (const bad of [0, 26, 2.5, Number.NaN]) {
+      const { service: s } = makeService(async () => response(10));
+      await assert.rejects(
+        () => s.execute(USER_ID, structureRequest(bad)),
+        (err: unknown) => assertGenErr(err, GeneratePracticeExerciseErrorCode.INVALID_INPUT),
+      );
+    }
+  });
+});
