@@ -27,7 +27,8 @@ export async function getExamPartMetrics(
   if (payload === null) return errorResponse('Unauthorized', 401);
 
   try {
-    const result = await service.getExamPartMetrics(payload.sub);
+    const examCode = event.queryStringParameters?.examCode || undefined;
+    const result = await service.getExamPartMetrics(payload.sub, examCode);
     return successResponse({ success: true, data: result }, 200);
   } catch (err: unknown) {
     return handleError(err);
@@ -74,7 +75,8 @@ export async function getMockScoreTrend(
   if (payload === null) return errorResponse('Unauthorized', 401);
 
   try {
-    const result = await service.getMockScoreTrend(payload.sub);
+    const examCode = event.queryStringParameters?.examCode || undefined;
+    const result = await service.getMockScoreTrend(payload.sub, examCode);
     return successResponse({ success: true, data: result }, 200);
   } catch (err: unknown) {
     return handleError(err);

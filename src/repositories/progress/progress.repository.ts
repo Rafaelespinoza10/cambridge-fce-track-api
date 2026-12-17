@@ -125,8 +125,12 @@ const UNIFIED_SCORES_CTE = `
 
     SELECT att.id, att.user_id, att.submitted_at AS occurred_at,
            CAST(att.percentage AS FLOAT) AS percentage,
-           CASE WHEN ex.part_code LIKE 'UOE_PART_%' THEN 'Use of English' ELSE 'Use of English' END AS skill_name,
-           CASE WHEN ex.part_code LIKE 'UOE_PART_%' THEN 'use-of-english' ELSE 'use-of-english' END AS skill_slug,
+           CASE WHEN ex.exam_code = 'TOEFL_ITP' AND ex.paper_code = 'READING_COMPREHENSION' THEN 'Reading'
+                WHEN ex.exam_code = 'TOEFL_ITP' THEN 'Structure and Written Expression'
+                WHEN ex.part_code LIKE 'UOE_PART_%' THEN 'Use of English' ELSE 'Use of English' END AS skill_name,
+           CASE WHEN ex.exam_code = 'TOEFL_ITP' AND ex.paper_code = 'READING_COMPREHENSION' THEN 'reading'
+                WHEN ex.exam_code = 'TOEFL_ITP' THEN 'structure-written-expression'
+                WHEN ex.part_code LIKE 'UOE_PART_%' THEN 'use-of-english' ELSE 'use-of-english' END AS skill_slug,
            COALESCE(att.duration_seconds, 0) / 60.0 AS duration_minutes,
            ex.title AS title,
            'practice_attempt' AS source, NULL::uuid AS planned_activity_id
@@ -580,6 +584,74 @@ class ProgressRepository {
   }
 
   /**
+   * Per-part accuracy for exams that have no exam_sections rows (everything
+   * except B2 First): completed Practice attempts plus completed curated
+   * Listening attempts, grouped by the practice-catalog paper/part codes.
+   * B2 First keeps getExamPartMetrics above, unchanged.
+   */
+  async getPracticePartMetricsForExam(
+    userId: string,
+    examCode: string,
+  ): Promise<
+    {
+      paperCode: string;
+      partCode: string;
+      completedAttempts: number;
+      correctCount: number | null;
+      totalCount: number | null;
+      averageScore: number;
+      lastAttemptAt: Date;
+    }[]
+  > {
+    const rows = await this.ds.query<
+      {
+        paperCode: string;
+        partCode: string;
+        completedAttempts: string;
+        correctCount: string | null;
+        totalCount: string | null;
+        averageScore: string;
+        lastAttemptAt: Date;
+      }[]
+    >(
+      `WITH part_rows AS (
+         SELECT ex.paper_code, ex.part_code, CAST(att.percentage AS FLOAT) AS percentage,
+                att.correct_count, att.total_count, att.submitted_at AS occurred_at
+         FROM practice_attempts att
+         INNER JOIN practice_exercises ex ON ex.id = att.exercise_id
+         WHERE att.user_id = $1 AND att.deleted_at IS NULL AND att.status = 'completed'
+           AND ex.exam_code = $2 AND att.percentage IS NOT NULL
+
+         UNION ALL
+
+         SELECT ls.paper_code, ls.part_code, CAST(la.percentage AS FLOAT),
+                la.correct_count, la.total_count, la.submitted_at
+         FROM listening_attempts la
+         INNER JOIN listening_sources ls ON ls.id = la.source_id
+         WHERE la.user_id = $1 AND la.deleted_at IS NULL AND la.status = 'completed'
+           AND ls.exam_code = $2 AND la.percentage IS NOT NULL
+       )
+       SELECT paper_code AS "paperCode", part_code AS "partCode",
+              COUNT(*) AS "completedAttempts",
+              SUM(correct_count) AS "correctCount", SUM(total_count) AS "totalCount",
+              AVG(percentage) AS "averageScore", MAX(occurred_at) AS "lastAttemptAt"
+       FROM part_rows
+       GROUP BY paper_code, part_code
+       ORDER BY paper_code ASC, part_code ASC`,
+      [userId, examCode],
+    );
+    return rows.map((row) => ({
+      paperCode: row.paperCode,
+      partCode: row.partCode,
+      completedAttempts: parseInt(row.completedAttempts, 10),
+      correctCount: row.correctCount !== null ? parseInt(row.correctCount, 10) : null,
+      totalCount: row.totalCount !== null ? parseInt(row.totalCount, 10) : null,
+      averageScore: parseFloat(row.averageScore),
+      lastAttemptAt: row.lastAttemptAt,
+    }));
+  }
+
+  /**
    * One point per completed, graded B2 First mock with a computed estimate
    * — chronological, for the Progress screen's mock score trend chart.
    * Scoped to B2_FIRST/non-null estimates only: that's the only exam type
@@ -587,7 +659,10 @@ class ProgressRepository {
    * or other-exam-type mocks (estimated_standardized_score/estimated_level
    * both null) would otherwise plot as a broken 0 on a 100-190 scale.
    */
-  async getMockScoreTrend(userId: string): Promise<MockScoreTrendRow[]> {
+  async getMockScoreTrend(
+    userId: string,
+    examType: ExamType = ExamType.B2_FIRST,
+  ): Promise<MockScoreTrendRow[]> {
     const rows = await this.ds
       .createQueryBuilder(MockTest, 'mt')
       .select('COALESCE(mt.taken_at, mt.created_at)', 'takenAt')
@@ -595,7 +670,7 @@ class ProgressRepository {
       .addSelect('mt.estimated_level', 'level')
       .where('mt.user_id = :userId', { userId })
       .andWhere('mt.deleted_at IS NULL')
-      .andWhere('mt.exam_type = :examType', { examType: ExamType.B2_FIRST })
+      .andWhere('mt.exam_type = :examType', { examType })
       .andWhere('mt.estimated_standardized_score IS NOT NULL')
       .andWhere('mt.estimated_level IS NOT NULL')
       .orderBy('COALESCE(mt.taken_at, mt.created_at)', 'ASC')

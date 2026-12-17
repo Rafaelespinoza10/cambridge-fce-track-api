@@ -1,8 +1,11 @@
 import { TargetExam } from '@models/enums';
 import { EXAM_TOPICS } from '../shared/exam-topics';
 import { PRACTICE_EXAM_CATALOG, findExamInCatalog } from '../practice/practice-exam-catalog';
-import { estimateToeflItpResult } from '../mocks/estimate-toefl-itp-result';
-import { estimateB2FirstResult } from '../mocks/estimate-mock-level';
+import {
+  estimateToeflItpResult,
+  TOEFL_ITP_LEVEL_BANDS,
+} from '../mocks/estimate-toefl-itp-result';
+import { estimateB2FirstResult, LEVEL_BANDS } from '../mocks/estimate-mock-level';
 import { TOEFL_ITP_TOPICS } from './toefl-itp-topics';
 import type { ExamDefinition } from './exam-definition';
 
@@ -31,7 +34,7 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       englishVariant: 'British',
       exerciseScope: 'Reading and Use of English',
     },
-    scoring: { scaleLabel: 'Cambridge English Scale', min: 100, max: 190, estimate: estimateB2FirstResult },
+    scoring: { scaleLabel: 'Cambridge English Scale', min: 100, max: 190, estimate: estimateB2FirstResult, levelBands: LEVEL_BANDS },
     topics: EXAM_TOPICS,
     capabilities: {
       generation: true,
@@ -65,6 +68,7 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       min: 310,
       max: 677,
       estimate: estimateToeflItpResult,
+      levelBands: TOEFL_ITP_LEVEL_BANDS,
     },
     topics: TOEFL_ITP_TOPICS,
     capabilities: {

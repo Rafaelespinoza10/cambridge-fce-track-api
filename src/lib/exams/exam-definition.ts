@@ -31,6 +31,8 @@ export interface ExamScoring {
    * callers then report no estimate (null), never invent one.
    */
   estimate?: (overallPercentage: number) => ExamScoreEstimate;
+  /** CEFR reference bands on this exam's scale, for trend charts. */
+  levelBands?: readonly { level: EnglishLevel; minScore: number; maxScore: number }[];
 }
 
 export interface ExamScoreEstimate {
