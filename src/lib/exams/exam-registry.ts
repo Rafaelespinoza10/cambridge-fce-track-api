@@ -1,0 +1,55 @@
+import { TargetExam } from '@models/enums';
+import { EXAM_TOPICS } from '../shared/exam-topics';
+import { PRACTICE_EXAM_CATALOG, findExamInCatalog } from '../practice/practice-exam-catalog';
+import type { ExamDefinition } from './exam-definition';
+
+/**
+ * Single registry of supported exams. Adding an exam = adding one entry here
+ * (plus its practice catalog entry). B2_FIRST is the only one registered
+ * today; behaviour of existing code paths does not depend on this yet.
+ */
+
+function practiceEntry(code: string) {
+  const entry = findExamInCatalog(PRACTICE_EXAM_CATALOG, code);
+  if (!entry) throw new Error(`Exam "${code}" has no practice catalog entry`);
+  return entry;
+}
+
+const EXAMS: readonly ExamDefinition[] = Object.freeze([
+  {
+    code: TargetExam.B2_FIRST,
+    label: 'B2 First (FCE)',
+    family: 'cambridge',
+    contentLabel: 'Cambridge B2 First',
+    scoring: { scaleLabel: 'Cambridge English Scale', min: 100, max: 190 },
+    topics: EXAM_TOPICS,
+    capabilities: {
+      generation: true,
+      llmGraded: true,
+      listening: true,
+      speaking: true,
+      knowledgeBase: true,
+    },
+    practice: practiceEntry(TargetExam.B2_FIRST),
+  },
+]);
+
+export const DEFAULT_EXAM_CODE: string = TargetExam.B2_FIRST;
+
+export function listExams(): readonly ExamDefinition[] {
+  return EXAMS;
+}
+
+export function findExam(code: string): ExamDefinition | undefined {
+  return EXAMS.find((exam) => exam.code === code);
+}
+
+export function getExam(code: string): ExamDefinition {
+  const exam = findExam(code);
+  if (!exam) throw new Error(`Unknown exam code "${code}"`);
+  return exam;
+}
+
+export function isRegisteredExam(code: string): boolean {
+  return findExam(code) !== undefined;
+}
