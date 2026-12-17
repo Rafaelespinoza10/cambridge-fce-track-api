@@ -1,3 +1,4 @@
+import type { EnglishLevel } from '@models/enums';
 import type { PracticeExamCatalogEntry } from '../practice/practice-exam-catalog';
 
 /**
@@ -24,6 +25,17 @@ export interface ExamScoring {
   scaleLabel: string;
   min: number;
   max: number;
+  /**
+   * Maps an overall mock percentage (0-100) to an ESTIMATED score + level.
+   * Absent when the exam has no published approximation to interpolate —
+   * callers then report no estimate (null), never invent one.
+   */
+  estimate?: (overallPercentage: number) => ExamScoreEstimate;
+}
+
+export interface ExamScoreEstimate {
+  estimatedScore: number;
+  estimatedLevel: EnglishLevel;
 }
 
 /** Wording injected into LLM prompts so prompt files stay exam-agnostic. */

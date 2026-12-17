@@ -1,6 +1,7 @@
 import { TargetExam } from '@models/enums';
 import { EXAM_TOPICS } from '../shared/exam-topics';
 import { PRACTICE_EXAM_CATALOG, findExamInCatalog } from '../practice/practice-exam-catalog';
+import { estimateB2FirstResult } from '../mocks/estimate-mock-level';
 import type { ExamDefinition } from './exam-definition';
 
 /**
@@ -28,7 +29,7 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       englishVariant: 'British',
       exerciseScope: 'Reading and Use of English',
     },
-    scoring: { scaleLabel: 'Cambridge English Scale', min: 100, max: 190 },
+    scoring: { scaleLabel: 'Cambridge English Scale', min: 100, max: 190, estimate: estimateB2FirstResult },
     topics: EXAM_TOPICS,
     capabilities: {
       generation: true,

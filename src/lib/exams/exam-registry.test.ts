@@ -52,3 +52,12 @@ describe('generatable parts by exam', () => {
     assert.equal(findGeneratablePart('__proto__', 'open_cloze'), undefined);
   });
 });
+
+describe('exam scoring strategy', () => {
+  it('B2 First exposes the Cambridge estimate; unregistered exams expose none', () => {
+    const estimate = getExam('B2_FIRST').scoring.estimate;
+    assert.ok(estimate);
+    assert.deepEqual(estimate(60), { estimatedScore: 160, estimatedLevel: 'B2' });
+    assert.equal(findExam('TOEFL')?.scoring.estimate, undefined);
+  });
+});

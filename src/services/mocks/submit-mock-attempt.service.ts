@@ -1,7 +1,7 @@
 import type { DataSource } from 'typeorm';
 import { MockAttemptsRepository } from '@repositories/mocks/mock-attempts.repository';
 import { MocksRepository } from '@repositories/mocks/mocks.repository';
-import { MockAttemptStatus, MockAttemptSectionStatus, MockType, ExamType } from '@models/enums';
+import { MockAttemptStatus, MockAttemptSectionStatus, MockType } from '@models/enums';
 import type { MockAttempt } from '@models/MockAttempt';
 import type { MockAttemptSection } from '@models/MockAttemptSection';
 import { getMockExamCatalog } from '@lib/mocks/mock-exam-catalog';
@@ -13,7 +13,8 @@ import {
   PAPER_GROUPS,
 } from '@lib/mocks/mock-attempt-paper-scores';
 import type { MockAttemptPaperGroup } from '@lib/mocks/mock-attempt-paper-scores';
-import { estimateB2FirstResult } from '@lib/mocks/estimate-mock-level';
+import { findExam } from '@lib/exams/exam-registry';
+import type { ExamScoreEstimate } from '@lib/exams/exam-definition';
 import type { MockAttemptFinalResultDto } from '../../interfaces/mocks/mock-attempt.interface';
 
 export enum SubmitMockAttemptErrorCode {
@@ -180,7 +181,7 @@ export class SubmitMockAttemptService {
     const mockAttemptsRepo = mockAttemptsFactory(this.dataSource);
 
     // Only B2 First has a published-boundary approximation to interpolate
-    // (see estimateB2FirstResult) — every other exam type stays null.
+    // (see the exam registry's scoring.estimate) — every other exam type stays null.
     // isFullMock/coveredGroups still drive mockType and the display name;
     // they no longer gate whether an estimate gets computed at all.
     const paperScores = computeMockAttemptPaperScores(sections);
@@ -195,11 +196,12 @@ export class SubmitMockAttemptService {
     // bottom of the scale). Only a fully empty attempt (nothing gradeable
     // completed) reports none.
     let estimatedStandardizedScore: number | null = null;
-    let estimatedLevel: ReturnType<typeof estimateB2FirstResult>['estimatedLevel'] | null = null;
-    if (attempt.exam_type === ExamType.B2_FIRST) {
+    let estimatedLevel: ExamScoreEstimate['estimatedLevel'] | null = null;
+    const estimateScore = findExam(attempt.exam_type)?.scoring.estimate;
+    if (estimateScore !== undefined) {
       const overallPercentage = computeCoveredOverallPercentage(paperScores);
       if (overallPercentage !== null) {
-        const estimate = estimateB2FirstResult(overallPercentage);
+        const estimate = estimateScore(overallPercentage);
         estimatedStandardizedScore = estimate.estimatedScore;
         estimatedLevel = estimate.estimatedLevel;
       }
