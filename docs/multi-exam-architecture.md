@@ -67,27 +67,54 @@ not official ETS material (state this in API metadata/UI).
 | 7 | ITP Structure + Written Expression generation | merged #115 |
 | 8 | ITP Reading Comprehension generation | merged #116 |
 | 9 | ITP score/CEFR estimate (labeled approximation) | merged #117 |
+| — | Fix pre-existing failing listening test (#106 fixture) | merged #119 |
+| 10a | Multi-exam curated Listening (per-question audio, `?examCode=`) | merged #120 |
+| 10b | ITP Listening fixture from ETS's public Level 1 sample | merged #121 |
+| 11 | Full-length timed ITP mocks | merged #122 |
+| 12 | Exam-scoped progress (part metrics, mock trend) | merged #123 |
+| 13 | Exam-scoped daily sessions | merged #124 |
+| 14 | Exam-aware flashcard AI drafts | merged #125 |
 
-### Using TOEFL ITP today
+### B2 First stays intact
 
-Run migration `1788300000000-AddToeflItpExam` first. Then `POST /practice/exercises`
-with `examCode: TOEFL_ITP` and one of:
+Every change is additive. Where a new `examCode` parameter exists, omitting it
+behaves exactly as before (B2 First). B2 prompt files render byte-identical to
+their pre-refactor text (checked against git), B2 imports/inserts send the same
+payloads (tested), and new DB columns are nullable with NULL = B2 First.
 
-- `STRUCTURE_WRITTEN_EXPRESSION` / `STRUCTURE` / `incomplete_sentence`
-- `STRUCTURE_WRITTEN_EXPRESSION` / `WRITTEN_EXPRESSION` / `error_identification`
-- `READING_COMPREHENSION` / `READING_PASSAGES` / `reading_passage_mcq`
+### Migrations to run on deploy (none has been run anywhere)
 
-Attempts, grading (deterministic single choice), the Mistake Bank (unknown
-task types fall back to item-keyed concepts) and `GET /practice/exams` work
-unchanged. `GET /practice/exams` tells a client which parts are generatable.
+1. `1788300000000-AddToeflItpExam` — `TOEFL_ITP` enum value (irreversible).
+2. `1788400000000-AddListeningAudioClips` — nullable audio/attribution columns.
+3. `1788500000000-AddDailySessionExamCode` — nullable `exam_code` + per-exam daily index.
 
-### Remaining work (not started)
+Then import the ITP Listening fixture:
+`npx ts-node -r ./scripts/md-require-hook.js scripts/import-listening-sources.ts scripts/fixtures/listening-tests/toefl-itp/ets-level1-sample.json`
+(regenerate it any time with `npx ts-node scripts/fetch-toefl-itp-ets-listening.ts`).
 
-- **ITP Listening** (needs audio: curated sources and/or TTS; infra decision).
-- **Timed full ITP mock attempts**: `StartMockAttempt`/mock-attempt catalog and
-  paper groups are still B2-only; the estimator (PR 9) is ready for them.
-- **Exam-scoped progress, daily session, flashcard/mistake/writing prompts**:
-  progress repo, daily-session and flashcard prompts still assume B2 First.
+### Using TOEFL ITP
+
+Clients send `examCode: TOEFL_ITP` (body) or `?examCode=TOEFL_ITP` (query):
+
+- `GET /practice/exams` — discover papers/parts and what is generatable.
+- `POST /practice/exercises` — `STRUCTURE` / `incomplete_sentence`,
+  `WRITTEN_EXPRESSION` / `error_identification`, `READING_PASSAGES` / `reading_passage_mcq`.
+- `GET /listening/tests?examCode=TOEFL_ITP` — curated ETS sample (Parts A-C,
+  10 questions). Each item carries an `audio` clip (Kaltura entry played through
+  ETS's own embed player: `https://cdnapisec.kaltura.com/p/{partnerId}/sp/{partnerId}00/embedIframeJs/uiconf_id/{uiconfId}/partner_id/{partnerId}?iframeembed=true&entry_id={externalId}`).
+- `POST /mocks/attempts` `{ examType: 'TOEFL_ITP', scope?: full|listening|structure|reading }`.
+- `GET /metrics/exam-parts?examCode=…`, `GET /metrics/mock-score-trend?examCode=…`.
+- `POST /daily-session` `{ examCode }`, `GET /daily-session?examCode=…`.
+- `POST /flashcards/ai/draft` `{ examCode }`.
+
+### Remaining work / known limits
+
+- **ITP Listening volume**: only ETS's free public sample (10 questions) is
+  curated. ETS's Practice Tests books forbid reproduction/storage, so more
+  official material needs a licence; alternatively a TTS-generated option.
+  Timed ITP mocks therefore have a short Listening section.
+- `/metrics` overview and the weakest-part focus remain exam-agnostic / B2-based.
+- One active timed mock per user across exams (a different-exam start is refused).
 - Confirm the ITP per-part item split (Listening 30/8/12, Structure 15/25) and
   which CEFR cut-score set ETS considers current, from the official practice
   test volumes.
