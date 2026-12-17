@@ -26,12 +26,27 @@ export interface ExamScoring {
   max: number;
 }
 
+/** Wording injected into LLM prompts so prompt files stay exam-agnostic. */
+export interface ExamPromptNames {
+  /** Full name, e.g. 'Cambridge B2 First (FCE)'. */
+  name: string;
+  /** Name without the nickname, e.g. 'Cambridge B2 First'. */
+  shortName: string;
+  /** Exam body used as an adjective, e.g. 'Cambridge' or 'ETS'. */
+  board: string;
+  /** e.g. 'British' or 'American'. */
+  englishVariant: string;
+  /** What generated practice exercises are called, e.g. 'Reading and Use of English'. */
+  exerciseScope: string;
+}
+
 export interface ExamDefinition {
   code: string;
   label: string;
   family: ExamFamily;
   /** Name injected in LLM prompts, e.g. 'Cambridge B2 First'. */
   contentLabel: string;
+  prompt: ExamPromptNames;
   scoring: ExamScoring;
   topics: readonly string[];
   capabilities: ExamCapabilities;

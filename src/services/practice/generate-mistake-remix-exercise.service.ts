@@ -48,6 +48,8 @@ import type { WeaknessDto } from '../../interfaces/mistakes/weaknesses.interface
 import { getUserTimeZone } from '../planning/resolve-user-local-day';
 import { PracticeExercisesRepository } from '@repositories/practice/practice-exercises.repository';
 import type { LLMChatMessage } from '../llm/llm.types';
+import { getExam } from '@lib/exams/exam-registry';
+import { examPromptValues, EXERCISE_SYSTEM_PROMPT_KEYS } from '@lib/exams/exam-prompt';
 import SYSTEM_PROMPT from '../../prompts/practice/generate-exercise.system.md';
 import USER_PROMPT_TEMPLATE from '../../prompts/practice/generate-mistake-remix.user.md';
 
@@ -127,6 +129,7 @@ function toRemixConcept(concept: MistakeConcept): RemixConceptCandidate {
 }
 
 function buildMessages(
+  examCode: string,
   partLabel: string,
   taskTypeInstructions: string,
   questionCount: number,
@@ -134,7 +137,9 @@ function buildMessages(
   topicHint: string,
   remixContext: string,
 ): LLMChatMessage[] {
+  const exam = getExam(examCode);
   const userPrompt = renderPromptTemplate(USER_PROMPT_TEMPLATE, {
+    ...examPromptValues(exam, ['examName']),
     partLabel,
     itemCount: String(questionCount),
     targetLevel,
@@ -143,7 +148,13 @@ function buildMessages(
     remixContext,
   });
   return [
-    { role: 'system', content: SYSTEM_PROMPT.trim() },
+    {
+      role: 'system',
+      content: renderPromptTemplate(
+        SYSTEM_PROMPT,
+        examPromptValues(exam, EXERCISE_SYSTEM_PROMPT_KEYS),
+      ),
+    },
     { role: 'user', content: userPrompt },
   ];
 }
@@ -244,6 +255,7 @@ export class GenerateMistakeRemixExerciseService {
     const topicHint = pickRandomExamTopic();
     const remixContext = buildMistakeRemixContext(plan);
     const messages = buildMessages(
+      part.examCode,
       part.partLabel,
       part.taskTypeInstructions,
       questionCount,

@@ -1,4 +1,4 @@
-Generate a new Cambridge B2 First (FCE) practice exercise for:
+Generate a new {{examName}} practice exercise for:
 
 Part: {{partLabel}}
 Number of items: {{itemCount}}

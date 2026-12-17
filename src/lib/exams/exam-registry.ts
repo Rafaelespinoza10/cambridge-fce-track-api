@@ -21,6 +21,13 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
     label: 'B2 First (FCE)',
     family: 'cambridge',
     contentLabel: 'Cambridge B2 First',
+    prompt: {
+      name: 'Cambridge B2 First (FCE)',
+      shortName: 'Cambridge B2 First',
+      board: 'Cambridge',
+      englishVariant: 'British',
+      exerciseScope: 'Reading and Use of English',
+    },
     scoring: { scaleLabel: 'Cambridge English Scale', min: 100, max: 190 },
     topics: EXAM_TOPICS,
     capabilities: {

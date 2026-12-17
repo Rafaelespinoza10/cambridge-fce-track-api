@@ -58,6 +58,8 @@ import {
 import { getUserTimeZone } from '../planning/resolve-user-local-day';
 import { PracticeExercisesRepository } from '@repositories/practice/practice-exercises.repository';
 import type { LLMChatMessage } from '../llm/llm.types';
+import { getExam } from '@lib/exams/exam-registry';
+import { examPromptValues, EXERCISE_SYSTEM_PROMPT_KEYS } from '@lib/exams/exam-prompt';
 import SYSTEM_PROMPT from '../../prompts/practice/generate-exercise.system.md';
 import USER_PROMPT_TEMPLATE from '../../prompts/practice/generate-mistake-practice.user.md';
 
@@ -149,6 +151,7 @@ function noEligibleMistakes(message: string): never {
 }
 
 function buildMessages(
+  examCode: string,
   partLabel: string,
   taskTypeInstructions: string,
   questionCount: number,
@@ -156,7 +159,9 @@ function buildMessages(
   topicHint: string,
   weaknessesContext: string,
 ): LLMChatMessage[] {
+  const exam = getExam(examCode);
   const userPrompt = renderPromptTemplate(USER_PROMPT_TEMPLATE, {
+    ...examPromptValues(exam, ['examName']),
     partLabel,
     itemCount: String(questionCount),
     targetLevel,
@@ -165,7 +170,13 @@ function buildMessages(
     weaknessesContext,
   });
   return [
-    { role: 'system', content: SYSTEM_PROMPT.trim() },
+    {
+      role: 'system',
+      content: renderPromptTemplate(
+        SYSTEM_PROMPT,
+        examPromptValues(exam, EXERCISE_SYSTEM_PROMPT_KEYS),
+      ),
+    },
     { role: 'user', content: userPrompt },
   ];
 }
@@ -259,6 +270,7 @@ export class GenerateMistakePracticeExerciseService {
       input.mode === 'retest' ? await this.resolveWordsToAvoid(userId, plan, part.partCode) : [],
     );
     const messages = buildMessages(
+      part.examCode,
       part.partLabel,
       part.taskTypeInstructions,
       itemCount,

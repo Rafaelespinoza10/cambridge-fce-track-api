@@ -43,6 +43,8 @@ import {
   findPartInCatalog,
   PRACTICE_EXAM_CATALOG,
 } from '@lib/practice/practice-exam-catalog';
+import { getExam } from '@lib/exams/exam-registry';
+import { examPromptValues, EXERCISE_SYSTEM_PROMPT_KEYS } from '@lib/exams/exam-prompt';
 import SYSTEM_PROMPT from '../../prompts/practice/generate-exercise.system.md';
 import USER_PROMPT_TEMPLATE from '../../prompts/practice/generate-exercise.user.md';
 
@@ -130,7 +132,9 @@ function buildMessages(
   topicHint: string,
   groundingContext: string,
 ): LLMChatMessage[] {
+  const exam = getExam(normalized.part.examCode);
   const userPrompt = renderPromptTemplate(USER_PROMPT_TEMPLATE, {
+    ...examPromptValues(exam, ['examName']),
     partLabel: normalized.part.partLabel,
     itemCount: String(normalized.itemCount),
     targetLevel: normalized.targetLevel,
@@ -139,7 +143,13 @@ function buildMessages(
     groundingContext,
   });
   return [
-    { role: 'system', content: SYSTEM_PROMPT.trim() },
+    {
+      role: 'system',
+      content: renderPromptTemplate(
+        SYSTEM_PROMPT,
+        examPromptValues(exam, EXERCISE_SYSTEM_PROMPT_KEYS),
+      ),
+    },
     { role: 'user', content: userPrompt },
   ];
 }
