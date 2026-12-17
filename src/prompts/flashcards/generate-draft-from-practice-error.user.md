@@ -1,4 +1,4 @@
-Generate a flashcard draft from the following Cambridge practice mistake.
+Generate a flashcard draft from the following {{examBrand}} practice mistake.
 
 Exam: {{examCode}}
 Paper: {{paperCode}}

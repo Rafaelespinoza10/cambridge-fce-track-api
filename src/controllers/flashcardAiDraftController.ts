@@ -46,7 +46,11 @@ async function generateFlashcardDraftHandler(
     const { generateDraft } = await deps.services();
     // Only term/type are ever forwarded — unknown fields (including a
     // client-supplied userId or scheduling data) are structurally ignored.
-    const draft = await generateDraft.execute({ term: body.term, type: body.type });
+    const draft = await generateDraft.execute({
+      term: body.term,
+      type: body.type,
+      ...(body.examCode !== undefined ? { examCode: body.examCode } : {}),
+    });
     return successResponse({ success: true, data: draft }, 200);
   } catch (err: unknown) {
     return handleError(mapGenerateFlashcardDraftError(err));
