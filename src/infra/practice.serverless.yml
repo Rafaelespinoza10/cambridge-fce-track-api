@@ -23,6 +23,13 @@ provider:
     OPENAI_EMBEDDING_MODEL: ${file(serverless.env.yml):${opt:stage, 'dev'}.OPENAI_EMBEDDING_MODEL, ''}
 
 functions:
+  practiceListExams:
+    handler: src/controllers/examCatalogController.listPracticeExams
+    events:
+      - httpApi:
+          path: /practice/exams
+          method: GET
+
   practiceGenerateExercise:
     handler: src/controllers/practiceExerciseController.generatePracticeExercise
     timeout: 29
