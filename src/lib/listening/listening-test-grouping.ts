@@ -1,4 +1,5 @@
 import type { ListeningSourceSafeDto } from '@repositories/mocks/listening-sources.repository';
+import { listExams } from '@lib/exams/exam-registry';
 
 /** One part inside a grouped Listening test (same YouTube video). */
 export interface ListeningTestPartSummaryDto {
@@ -30,15 +31,12 @@ export interface ListeningTestGroupDto {
   createdAt: Date;
 }
 
-const PART_ORDER = [
-  'LISTENING_PART_1',
-  'LISTENING_PART_2',
-  'LISTENING_PART_3',
-  'LISTENING_PART_4',
-] as const;
+// Every registered exam's Listening part order, concatenated in registry
+// order (B2 First first, so its parts keep indices 0-3 exactly as before).
+const PART_ORDER: readonly string[] = listExams().flatMap((exam) => exam.listening?.partOrder ?? []);
 
 function partSortKey(partCode: string): number {
-  const idx = PART_ORDER.indexOf(partCode as (typeof PART_ORDER)[number]);
+  const idx = PART_ORDER.indexOf(partCode);
   return idx === -1 ? 999 : idx;
 }
 
@@ -48,6 +46,9 @@ export function deriveListeningTestTitle(partTitles: string[]): string {
   const stripped = first
     .replace(/\s*[—–-]\s*Part\s*\d+\s*$/i, '')
     .replace(/\s+Part\s*\d+\s*$/i, '')
+    // TOEFL ITP parts are lettered ("Part B"); case-sensitive so B2 titles are unaffected.
+    .replace(/\s*[—–-]\s*Part\s*[A-C]\s*$/, '')
+    .replace(/\s+Part\s*[A-C]\s*$/, '')
     .trim();
   return stripped.length > 0 ? stripped : first;
 }

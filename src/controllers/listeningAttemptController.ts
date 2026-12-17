@@ -6,6 +6,7 @@ import { mapListeningAttemptError } from '@lib/listening/listening-attempt-error
 import { buildListeningAttemptServices } from '../services/listening/listening-attempt-composition';
 import type { ListeningSourceSafeDto } from '../repositories/mocks/listening-sources.repository';
 import type { ListeningTestGroupDto } from '@lib/listening/listening-test-grouping';
+import { DEFAULT_EXAM_CODE, findExam } from '@lib/exams/exam-registry';
 import type {
   ListeningAttemptStartResultDto,
   ListeningAttemptViewDto,
@@ -15,15 +16,15 @@ import type {
 type NowProvider = () => Date;
 
 interface ListSourcesPort {
-  execute(): Promise<ListeningSourceSafeDto[]>;
+  execute(examCode?: string): Promise<ListeningSourceSafeDto[]>;
 }
 
 interface ListTestsPort {
-  execute(): Promise<ListeningTestGroupDto[]>;
+  execute(examCode?: string): Promise<ListeningTestGroupDto[]>;
 }
 
 interface GetTestPort {
-  execute(testId: string): Promise<ListeningTestGroupDto>;
+  execute(testId: string, examCode?: string): Promise<ListeningTestGroupDto>;
 }
 
 interface GetSourcePort {
@@ -92,6 +93,17 @@ function getTestIdParam(event: APIGatewayProxyEvent): string | null {
 // by tests); the exported Lambda entry point takes just `event` and always
 // wires in DEFAULT_DEPS itself.
 
+/**
+ * `?examCode=` scopes the public catalog to one exam. Omitted means B2 First,
+ * so existing FCE clients see exactly what they saw before other exams
+ * existed. null = an exam with no curated Listening (400).
+ */
+function getExamCodeQuery(event: APIGatewayProxyEvent): string | null {
+  const raw = event.queryStringParameters?.examCode;
+  if (raw === undefined || raw === null || raw === '') return DEFAULT_EXAM_CODE;
+  return findExam(raw)?.listening !== undefined ? raw : null;
+}
+
 // ── GET /listening/sources ────────────────────────────────────────────────────
 
 async function listListeningSourcesHandler(
@@ -101,9 +113,12 @@ async function listListeningSourcesHandler(
   const payload = getAuthenticatedPayload(event);
   if (payload === null) return errorResponse('Unauthorized', 401);
 
+  const examCode = getExamCodeQuery(event);
+  if (examCode === null) return errorResponse('Unknown or unsupported examCode', 400);
+
   try {
     const { listSources } = await deps.services();
-    const sources = await listSources.execute();
+    const sources = await listSources.execute(examCode);
     return successResponse({ success: true, data: { sources } }, 200);
   } catch (err: unknown) {
     return handleError(mapListeningAttemptError(err));
@@ -125,9 +140,12 @@ async function listListeningTestsHandler(
   const payload = getAuthenticatedPayload(event);
   if (payload === null) return errorResponse('Unauthorized', 401);
 
+  const examCode = getExamCodeQuery(event);
+  if (examCode === null) return errorResponse('Unknown or unsupported examCode', 400);
+
   try {
     const { listTests } = await deps.services();
-    const tests = await listTests.execute();
+    const tests = await listTests.execute(examCode);
     return successResponse({ success: true, data: { tests } }, 200);
   } catch (err: unknown) {
     return handleError(mapListeningAttemptError(err));
@@ -152,9 +170,12 @@ async function getListeningTestHandler(
   const testId = getTestIdParam(event);
   if (testId === null) return errorResponse('Invalid or missing testId', 400);
 
+  const examCode = getExamCodeQuery(event);
+  if (examCode === null) return errorResponse('Unknown or unsupported examCode', 400);
+
   try {
     const { getTest } = await deps.services();
-    const test = await getTest.execute(testId);
+    const test = await getTest.execute(testId, examCode);
     return successResponse({ success: true, data: { test } }, 200);
   } catch (err: unknown) {
     return handleError(mapListeningAttemptError(err));

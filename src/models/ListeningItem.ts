@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import type { PracticeItemOption, PracticeItemAnswerKey } from './practice-json-types';
 import type { ListeningSource } from './ListeningSource';
+import type { ListeningAudioClip } from './listening-audio-types';
 
 /**
  * Mirrors PracticeItem column-for-column (same PracticeItemOption/
@@ -44,6 +45,10 @@ export class ListeningItem {
 
   @Column({ type: 'text', array: true, default: () => "'{}'" })
   skill_tags: string[];
+
+  /** The clip that carries this question (TOEFL ITP). Null when the source's video covers it. */
+  @Column({ type: 'jsonb', nullable: true })
+  audio: ListeningAudioClip | null;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

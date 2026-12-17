@@ -1,4 +1,5 @@
 import type { ListeningTestGroupDto } from '@lib/listening/listening-test-grouping';
+import { DEFAULT_EXAM_CODE } from '@lib/exams/exam-registry';
 import { groupListeningSourcesIntoTests } from '@lib/listening/listening-test-grouping';
 import type { ListeningSourceSafeDto } from '@repositories/mocks/listening-sources.repository';
 
@@ -17,7 +18,7 @@ export class GetListeningTestError extends Error {
 }
 
 export interface GetListeningTestRepositoryPort {
-  listActiveSources(): Promise<ListeningSourceSafeDto[]>;
+  listActiveSources(examCode?: string): Promise<ListeningSourceSafeDto[]>;
 }
 
 export interface GetListeningTestServiceDeps {
@@ -28,7 +29,10 @@ export interface GetListeningTestServiceDeps {
 export class GetListeningTestService {
   constructor(private readonly deps: GetListeningTestServiceDeps) {}
 
-  async execute(videoExternalId: string): Promise<ListeningTestGroupDto> {
+  async execute(
+    videoExternalId: string,
+    examCode: string = DEFAULT_EXAM_CODE,
+  ): Promise<ListeningTestGroupDto> {
     const trimmed = videoExternalId.trim();
     if (!trimmed) {
       throw new GetListeningTestError(
@@ -37,7 +41,7 @@ export class GetListeningTestService {
       );
     }
 
-    const sources = await this.deps.repository.listActiveSources();
+    const sources = await this.deps.repository.listActiveSources(examCode);
     const match = groupListeningSourcesIntoTests(sources).find(
       (test) => test.videoExternalId === trimmed,
     );

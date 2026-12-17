@@ -420,3 +420,51 @@ describe('getListeningAttempt', () => {
     assert.equal(typeof getListeningAttempt, 'function');
   });
 });
+
+describe('listening catalog — examCode scoping (additive)', () => {
+  it('defaults to B2_FIRST when no examCode is sent (FCE clients unchanged)', async () => {
+    const seen: (string | undefined)[] = [];
+    const deps = buildDeps({
+      listSourcesExecute: async (examCode) => {
+        seen.push(examCode);
+        return [SAFE_SOURCE];
+      },
+      listTestsExecute: async (examCode) => {
+        seen.push(examCode);
+        return [SAFE_TEST];
+      },
+    });
+    await listListeningSourcesHandler(makeEvent(), deps);
+    await listListeningTestsHandler(makeEvent(), deps);
+    assert.deepEqual(seen, ['B2_FIRST', 'B2_FIRST']);
+  });
+
+  it('forwards a supported examCode and 400s an unknown or Listening-less one', async () => {
+    const seen: (string | undefined)[] = [];
+    const deps = buildDeps({
+      listSourcesExecute: async (examCode) => {
+        seen.push(examCode);
+        return [];
+      },
+    });
+    const ok = await listListeningSourcesHandler(
+      makeEvent({ queryStringParameters: { examCode: 'TOEFL_ITP' } }),
+      deps,
+    );
+    assert.equal(ok.statusCode, 200);
+    assert.deepEqual(seen, ['TOEFL_ITP']);
+    for (const examCode of ['NOPE', 'C1_ADVANCED']) {
+      const bad = await listListeningSourcesHandler(
+        makeEvent({ queryStringParameters: { examCode } }),
+        deps,
+      );
+      assert.equal(bad.statusCode, 400);
+      const badTests = await listListeningTestsHandler(
+        makeEvent({ queryStringParameters: { examCode } }),
+        deps,
+      );
+      assert.equal(badTests.statusCode, 400);
+    }
+    assert.equal(seen.length, 1);
+  });
+});

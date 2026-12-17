@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 import { ListeningSourceStatus, EnglishLevel } from './enums';
 import type { ListeningItem } from './ListeningItem';
+import type { ListeningAudioClip } from './listening-audio-types';
 
 /**
  * One admin-curated real B2 First Listening test: a real official YouTube
@@ -63,6 +64,17 @@ export class ListeningSource {
     default: ListeningSourceStatus.ACTIVE,
   })
   status: ListeningSourceStatus;
+
+  /** Part-level clip (e.g. the part's spoken directions). Null for B2 First YouTube sources. */
+  @Column({ type: 'jsonb', nullable: true })
+  audio: ListeningAudioClip | null;
+
+  /** Where the curated content was taken from (publisher page). */
+  @Column({ type: 'text', nullable: true })
+  source_url: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  attribution: string | null;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

@@ -32,6 +32,11 @@ const DEFAULT_DEPS: AdminListeningSourcesControllerDeps = {
 // real published questions/answer key. Nothing here is AI-generated.
 
 interface ImportListeningSourceRequestBody {
+  examCode?: unknown;
+  videoProvider?: unknown;
+  audio?: unknown;
+  sourceUrl?: unknown;
+  attribution?: unknown;
   paperCode?: unknown;
   partCode?: unknown;
   title?: unknown;
@@ -59,6 +64,9 @@ function parseItems(raw: unknown): ImportListeningItemInput[] | null {
       answerKey: entry.answerKey as ImportListeningItemInput['answerKey'],
       explanation: (entry.explanation ?? null) as string | null,
       skillTags: Array.isArray(entry.skillTags) ? (entry.skillTags as string[]) : [],
+      ...(entry.audio !== undefined
+        ? { audio: entry.audio as ImportListeningItemInput['audio'] }
+        : {}),
     });
   }
   return items;
@@ -84,6 +92,15 @@ async function importListeningSourceHandler(
   try {
     const { importSource } = await deps.services();
     const result = await importSource.execute({
+      ...(body.examCode !== undefined ? { examCode: body.examCode as string } : {}),
+      ...(body.videoProvider !== undefined ? { videoProvider: body.videoProvider as string } : {}),
+      ...(body.audio !== undefined
+        ? { audio: body.audio as ImportListeningSourceInput['audio'] }
+        : {}),
+      ...(body.sourceUrl !== undefined ? { sourceUrl: body.sourceUrl as string | null } : {}),
+      ...(body.attribution !== undefined
+        ? { attribution: body.attribution as string | null }
+        : {}),
       paperCode: (body.paperCode ?? '') as string,
       partCode: (body.partCode ?? '') as string,
       title: (body.title ?? '') as string,
