@@ -225,9 +225,9 @@ export const PRACTICE_EXAM_CATALOG: readonly PracticeExamCatalogEntry[] = deepFr
   },
   { code: 'B1_PRELIMINARY', label: 'B1 Preliminary (PET)', papers: [] },
   // TOEFL ITP Level 1 - structure verified on ets.org (3 objective sections,
-  // 4-option multiple choice). Per-part item counts are deliberately NOT set
-  // here: the split inside Listening/Structure is not confirmed by ETS pages,
-  // and generation support lands in later PRs.
+  // 4-option multiple choice). The official per-part split inside
+  // Listening/Structure is not confirmed by ETS pages, so item counts below
+  // are only this app's own practice defaults, set where generation exists.
   {
     code: TargetExam.TOEFL_ITP,
     label: 'TOEFL ITP (Level 1)',
@@ -261,11 +261,19 @@ export const PRACTICE_EXAM_CATALOG: readonly PracticeExamCatalogEntry[] = deepFr
             code: 'STRUCTURE',
             label: 'Structure - Complete the Sentence',
             taskTypes: [{ code: 'incomplete_sentence', label: 'Incomplete Sentence' }],
+            // App practice defaults (not the official per-part split): ~37 s
+            // per item, the official pace of 25 min for 40 items.
+            defaultItemCount: 10,
+            defaultDurationMinutes: 6,
+            generationSupported: true,
           },
           {
             code: 'WRITTEN_EXPRESSION',
             label: 'Written Expression - Identify the Error',
             taskTypes: [{ code: 'error_identification', label: 'Error Identification' }],
+            defaultItemCount: 10,
+            defaultDurationMinutes: 6,
+            generationSupported: true,
           },
         ],
       },

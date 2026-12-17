@@ -878,3 +878,75 @@ describe('GeneratePracticeExerciseService.execute — idempotency', () => {
     );
   });
 });
+
+describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () => {
+  const toeflRequest = (
+    partCode: string,
+    taskType: string,
+  ): GeneratePracticeExerciseRequest => ({
+    examCode: 'TOEFL_ITP',
+    paperCode: 'STRUCTURE_WRITTEN_EXPRESSION',
+    partCode,
+    taskType,
+    idempotencyKey: IDEMPOTENCY_KEY,
+  });
+
+  const toeflResponse = () => ({
+    title: 'Structure',
+    instructions: 'Choose the best answer.',
+    stimulus: null,
+    items: Array.from({ length: 10 }, (_, i) => ({
+      ...mcqItem(i + 1),
+      prompt: `Sentence ${i + 1} with ______ blank.`,
+    })),
+  });
+
+  it('generates a Structure exercise and builds ETS/American, non-Cambridge prompts', async () => {
+    let captured: LLMChatMessage[] | undefined;
+    const { service, calls } = makeService(async (messages) => {
+      captured = messages;
+      return toeflResponse();
+    });
+
+    await service.execute(USER_ID, toeflRequest('STRUCTURE', 'incomplete_sentence'));
+
+    assert.equal(calls.createExercise[0]?.examCode, 'TOEFL_ITP');
+    assert.equal(calls.createExercise[0]?.partCode, 'STRUCTURE');
+    assert.equal(calls.createExercise[0]?.itemCount, 10);
+    assert.equal(calls.createExercise[0]?.timeLimitSeconds, 6 * 60);
+    assert.equal(calls.createExercise[0]?.stimulus, null);
+    const system = captured?.[0]?.content ?? '';
+    const user = captured?.[1]?.content ?? '';
+    assert.match(system, /TOEFL ITP/);
+    assert.match(system, /American English/);
+    assert.doesNotMatch(system + user, /Cambridge/);
+    assert.match(user, /Generate a new TOEFL ITP practice exercise/);
+  });
+
+  it('generates a Written Expression exercise', async () => {
+    const { service, calls } = makeService(async () => toeflResponse());
+    await service.execute(USER_ID, toeflRequest('WRITTEN_EXPRESSION', 'error_identification'));
+    assert.equal(calls.createExercise[0]?.partCode, 'WRITTEN_EXPRESSION');
+  });
+
+  it('rejects ITP parts that are catalogued but not generatable yet, and cross-exam taskTypes', async () => {
+    const { service, calls } = makeService(async () => toeflResponse());
+    for (const req of [
+      {
+        examCode: 'TOEFL_ITP',
+        paperCode: 'READING_COMPREHENSION',
+        partCode: 'READING_PASSAGES',
+        taskType: 'reading_passage_mcq',
+        idempotencyKey: IDEMPOTENCY_KEY,
+      },
+      { ...toeflRequest('STRUCTURE', 'open_cloze') },
+      { ...toeflRequest('STRUCTURE', 'incomplete_sentence'), examCode: 'B2_FIRST' },
+    ]) {
+      await assert.rejects(
+        () => service.execute(USER_ID, req),
+        (err: unknown) => assertGenErr(err, GeneratePracticeExerciseErrorCode.INVALID_INPUT),
+      );
+    }
+    assert.equal(calls.createExercise.length, 0);
+  });
+});
