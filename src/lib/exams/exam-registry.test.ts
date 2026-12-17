@@ -93,11 +93,11 @@ describe('TOEFL ITP Structure generation wiring', () => {
     const { isPracticeGenerationSupported, isPracticeTaskType } = await import(
       '../practice/practice-exam-catalog'
     );
-    for (const taskType of ['incomplete_sentence', 'error_identification']) {
+    for (const taskType of ['incomplete_sentence', 'error_identification', 'reading_passage_mcq']) {
       const part = findGeneratablePart('TOEFL_ITP', taskType);
       assert.ok(part, taskType);
       assert.equal(part.hasOptions, true);
-      assert.equal(part.requiresStimulus, false);
+      assert.equal(part.requiresStimulus, taskType === 'reading_passage_mcq');
       assert.ok(part.taskTypeInstructions.length > 100);
       assert.ok(isPracticeTaskType(part.examCode, part.paperCode, part.partCode, taskType));
       assert.ok(isPracticeGenerationSupported(part.examCode, part.paperCode, part.partCode));
