@@ -107,6 +107,16 @@ Clients send `examCode: TOEFL_ITP` (body) or `?examCode=TOEFL_ITP` (query):
 - `POST /daily-session` `{ examCode }`, `GET /daily-session?examCode=…`.
 - `POST /flashcards/ai/draft` `{ examCode }`.
 
+### Generation latency (TOEFL ITP)
+
+Every generation runs inside API Gateway's ~29 s limit. Measured with the deployed
+model, ITP parts use `reasoning: none` (with `low` the model spent 0-1600 hidden
+tokens per call, giving erratic latency and truncated JSON) and Structure / Written
+Expression are generated in parallel chunks of at most 5 items (~11-13 s whatever
+the total). A Reading passage must be one call, so it carries 4 questions (~17-18 s):
+standalone practice = 1 passage x 4, timed mock = 12 passages x 4 = 48 items in 55 min.
+B2 First generation is unchanged (one call, `low`, 2500 tokens).
+
 ### Remaining work / known limits
 
 - **ITP Listening volume**: only ETS's free public sample (10 questions) is

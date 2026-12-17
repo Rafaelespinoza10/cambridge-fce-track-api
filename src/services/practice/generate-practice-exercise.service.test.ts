@@ -888,11 +888,13 @@ describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () =
     idempotencyKey: IDEMPOTENCY_KEY,
   });
 
-  const toeflResponse = () => ({
+  const requestedCount = (messages: LLMChatMessage[]) =>
+    Number(/Number of items: (\d+)/.exec(messages[1]?.content ?? '')?.[1] ?? 0);
+  const toeflResponse = (messages: LLMChatMessage[]) => ({
     title: 'Structure',
     instructions: 'Choose the best answer.',
     stimulus: null,
-    items: Array.from({ length: 10 }, (_, i) => ({
+    items: Array.from({ length: requestedCount(messages) }, (_, i) => ({
       ...mcqItem(i + 1),
       prompt: `Sentence ${i + 1} with ______ blank.`,
     })),
@@ -900,12 +902,22 @@ describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () =
 
   it('generates a Structure exercise and builds ETS/American, non-Cambridge prompts', async () => {
     let captured: LLMChatMessage[] | undefined;
-    const { service, calls } = makeService(async (messages) => {
+    const seenOptions: LLMStructuredCompletionOptions[] = [];
+    const { service, calls } = makeService(async (messages, options) => {
       captured = messages;
-      return toeflResponse();
+      seenOptions.push(options);
+      return toeflResponse(messages);
     });
 
     await service.execute(USER_ID, toeflRequest('STRUCTURE', 'incomplete_sentence'));
+
+    // 10 items = two parallel chunks of 5, merged and renumbered 1..10.
+    assert.equal(seenOptions.length, 2);
+    assert.ok(seenOptions.every((o) => o.reasoningEffort === 'none' && o.maxOutputTokens === 4000));
+    assert.deepEqual(
+      calls.createItems[0]?.items.map((item) => item.position),
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    );
 
     assert.equal(calls.createExercise[0]?.examCode, 'TOEFL_ITP');
     assert.equal(calls.createExercise[0]?.partCode, 'STRUCTURE');
@@ -921,7 +933,7 @@ describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () =
   });
 
   it('generates a Written Expression exercise', async () => {
-    const { service, calls } = makeService(async () => toeflResponse());
+    const { service, calls } = makeService(async (messages) => toeflResponse(messages));
     await service.execute(USER_ID, toeflRequest('WRITTEN_EXPRESSION', 'error_identification'));
     assert.equal(calls.createExercise[0]?.partCode, 'WRITTEN_EXPRESSION');
   });
@@ -934,7 +946,7 @@ describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () =
         title: 'Reading',
         instructions: 'Read the passage and answer the questions.',
         stimulus: 'A short academic passage about tides.',
-        items: Array.from({ length: 5 }, (_, i) => mcqItem(i + 1)),
+        items: Array.from({ length: 4 }, (_, i) => mcqItem(i + 1)),
       };
     });
     await service.execute(USER_ID, {
@@ -944,14 +956,15 @@ describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () =
       taskType: 'reading_passage_mcq',
       idempotencyKey: IDEMPOTENCY_KEY,
     });
-    assert.equal(calls.createExercise[0]?.itemCount, 5);
+    // A passage is never chunked: one call, one stimulus.
+    assert.equal(calls.createExercise[0]?.itemCount, 4);
     assert.equal(calls.createExercise[0]?.stimulus, 'A short academic passage about tides.');
     assert.match(captured?.[0]?.content ?? '', /TOEFL ITP Reading Comprehension practice exercise/);
     assert.doesNotMatch(captured?.[0]?.content ?? '', /Cambridge/);
   });
 
   it('rejects ITP parts that are catalogued but not generatable yet, and cross-exam taskTypes', async () => {
-    const { service, calls } = makeService(async () => toeflResponse());
+    const { service, calls } = makeService(async (messages) => toeflResponse(messages));
     for (const req of [
       {
         examCode: 'TOEFL_ITP',
@@ -981,35 +994,80 @@ describe('GeneratePracticeExerciseService.execute — internal itemCount overrid
     idempotencyKey: IDEMPOTENCY_KEY,
     ...(itemCount !== undefined ? { itemCount } : {}),
   });
-  const response = (n: number) => ({
-    title: 'Structure',
-    instructions: 'Choose the best answer.',
-    stimulus: null,
-    items: Array.from({ length: n }, (_, i) => mcqItem(i + 1)),
-  });
+  const response = (messages: LLMChatMessage[]) => {
+    const n = Number(/Number of items: (\d+)/.exec(messages[1]?.content ?? '')?.[1] ?? 0);
+    return {
+      title: 'Structure',
+      instructions: 'Choose the best answer.',
+      stimulus: null,
+      items: Array.from({ length: n }, (_, i) => mcqItem(i + 1)),
+    };
+  };
 
   it('generates the requested size and scales the time limit', async () => {
-    let userPrompt = '';
+    const prompts: string[] = [];
     const { service, calls } = makeService(async (messages) => {
-      userPrompt = messages[1]?.content ?? '';
-      return response(15);
+      prompts.push(messages[1]?.content ?? '');
+      return response(messages);
     });
     await service.execute(USER_ID, structureRequest(15));
     assert.equal(calls.createExercise[0]?.itemCount, 15);
     assert.equal(calls.createExercise[0]?.timeLimitSeconds, 9 * 60);
-    assert.match(userPrompt, /Number of items: 15/);
+    // 15 = three chunks of 5.
+    assert.equal(prompts.length, 3);
+    assert.ok(prompts.every((p) => /Number of items: 5/.test(p)));
+    assert.equal(calls.createItems[0]?.items.length, 15);
   });
 
   it('keeps the catalog default when omitted and rejects out-of-range values', async () => {
-    const { service, calls } = makeService(async () => response(10));
+    const { service, calls } = makeService(async (messages) => response(messages));
     await service.execute(USER_ID, structureRequest());
     assert.equal(calls.createExercise[0]?.itemCount, 10);
     for (const bad of [0, 26, 2.5, Number.NaN]) {
-      const { service: s } = makeService(async () => response(10));
+      const { service: s } = makeService(async (messages) => response(messages));
       await assert.rejects(
         () => s.execute(USER_ID, structureRequest(bad)),
         (err: unknown) => assertGenErr(err, GeneratePracticeExerciseErrorCode.INVALID_INPUT),
       );
     }
+  });
+});
+
+describe('GeneratePracticeExerciseService.execute — B2 First LLM call unchanged by chunking', () => {
+  it('still makes exactly one call with low reasoning and the default token cap', async () => {
+    const seen: LLMStructuredCompletionOptions[] = [];
+    const { service } = makeService(async (_messages, options) => {
+      seen.push(options);
+      return validMultipleChoiceClozeResponse();
+    });
+    await service.execute(USER_ID, multipleChoiceClozeRequest());
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0]?.reasoningEffort, 'low');
+    assert.equal(seen[0]?.maxOutputTokens, 2500);
+  });
+
+  it('fails the whole exercise if any chunk fails, and persists nothing', async () => {
+    let call = 0;
+    const { service, calls } = makeService(async (messages) => {
+      call += 1;
+      if (call === 2) throw new LLMServiceError('boom', LLMErrorCode.TIMEOUT);
+      const n = Number(/Number of items: (\d+)/.exec(messages[1]?.content ?? '')?.[1] ?? 0);
+      return {
+        title: 'Structure',
+        instructions: 'Choose.',
+        stimulus: null,
+        items: Array.from({ length: n }, (_, i) => mcqItem(i + 1)),
+      };
+    });
+    await assert.rejects(() =>
+      service.execute(USER_ID, {
+        examCode: 'TOEFL_ITP',
+        paperCode: 'STRUCTURE_WRITTEN_EXPRESSION',
+        partCode: 'STRUCTURE',
+        taskType: 'incomplete_sentence',
+        idempotencyKey: IDEMPOTENCY_KEY,
+      }),
+    );
+    assert.equal(calls.createExercise.length, 0);
   });
 });

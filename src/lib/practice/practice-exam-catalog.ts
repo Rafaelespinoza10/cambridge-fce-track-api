@@ -285,9 +285,11 @@ export const PRACTICE_EXAM_CATALOG: readonly PracticeExamCatalogEntry[] = deepFr
             code: 'READING_PASSAGES',
             label: 'Reading Passages',
             taskTypes: [{ code: 'reading_passage_mcq', label: 'Passage Question' }],
-            // One short passage with 5 questions (~66 s/item, plus reading time).
-            defaultItemCount: 5,
-            defaultDurationMinutes: 8,
+            // One short passage with 4 questions: a passage must be generated in
+            // a single LLM call, and 4 is what fits the ~29 s request budget
+            // (measured ~18-19 s; 5 took 19-22 s).
+            defaultItemCount: 4,
+            defaultDurationMinutes: 6,
             generationSupported: true,
           },
         ],

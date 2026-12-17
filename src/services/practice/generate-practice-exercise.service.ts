@@ -16,6 +16,7 @@ import {
   persistGeneratedExercise,
   buildReplayResult,
   buildGroundingContext,
+  splitIntoChunks,
   findGeneratablePart,
   VALID_ENGLISH_LEVELS,
   REQUEST_TIMEOUT_MS,
@@ -248,26 +249,54 @@ export class GeneratePracticeExerciseService {
       groundingContext = buildGroundingContext([]);
     }
 
-    const messages = buildMessages(normalized, topicHint, groundingContext);
+    const part = normalized.part;
+    const llmOptions = {
+      responseSchema: RESPONSE_SCHEMA,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      temperature: RESPONSE_TEMPERATURE,
+      maxOutputTokens: part.maxOutputTokens ?? RESPONSE_MAX_OUTPUT_TOKENS,
+      // Reasoning-tier models (e.g. gpt-5.6) default to 'medium' effort,
+      // which regularly exceeds API Gateway's ~29s hard integration
+      // timeout for this endpoint. 'low' trades some reasoning depth for
+      // staying inside that budget; ignored by non-reasoning models. A part
+      // may lower it further (see GeneratablePart.reasoningEffort).
+      reasoningEffort: part.reasoningEffort ?? ('low' as const),
+    };
 
-    let raw: unknown;
-    try {
-      raw = await this.deps.llm.completeStructured(messages, {
-        responseSchema: RESPONSE_SCHEMA,
-        timeoutMs: REQUEST_TIMEOUT_MS,
-        temperature: RESPONSE_TEMPERATURE,
-        maxOutputTokens: RESPONSE_MAX_OUTPUT_TOKENS,
-        // Reasoning-tier models (e.g. gpt-5.6) default to 'medium' effort,
-        // which regularly exceeds API Gateway's ~29s hard integration
-        // timeout for this endpoint. 'low' trades some reasoning depth for
-        // staying inside that budget; ignored by non-reasoning models.
-        reasoningEffort: 'low',
-      });
-    } catch (err: unknown) {
-      throw mapLLMError(err);
-    }
-
-    const generated = validateGeneratedExercise(raw, normalized.part, normalized.itemCount);
+    // One call for every B2 First part (no maxItemsPerCall). Stimulus-free
+    // parts that set it are generated in parallel chunks and merged, each
+    // chunk on its own topic for variety.
+    const chunkSizes = part.requiresStimulus
+      ? [normalized.itemCount]
+      : splitIntoChunks(normalized.itemCount, part.maxItemsPerCall);
+    const chunks = await Promise.all(
+      chunkSizes.map(async (size, index) => {
+        const chunkTopic = index === 0 ? topicHint : pickRandomExamTopic(exam.topics);
+        const messages = buildMessages(
+          { ...normalized, itemCount: size },
+          chunkTopic,
+          groundingContext,
+        );
+        let raw: unknown;
+        try {
+          raw = await this.deps.llm.completeStructured(messages, llmOptions);
+        } catch (err: unknown) {
+          throw mapLLMError(err);
+        }
+        return validateGeneratedExercise(raw, part, size);
+      }),
+    );
+    const generated =
+      chunks.length === 1
+        ? chunks[0]!
+        : {
+            title: chunks[0]!.title,
+            instructions: chunks[0]!.instructions,
+            stimulus: null,
+            items: chunks
+              .flatMap((chunk) => chunk.items)
+              .map((item, i) => ({ ...item, position: i + 1 })),
+          };
     const generationMetadata: PracticeExerciseGenerationMetadata = {
       provider: this.deps.providerLabel,
       schemaVersion: PROMPT_VERSION,

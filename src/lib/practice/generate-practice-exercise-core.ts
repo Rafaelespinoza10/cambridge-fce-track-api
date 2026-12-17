@@ -1,6 +1,7 @@
 import type { DataSource, EntityManager } from 'typeorm';
 import { LLMServiceError, LLMErrorCode } from '../../services/llm/llm.types';
 import type {
+  LLMReasoningEffort,
   LLMChatMessage,
   LLMJsonSchema,
   LLMStructuredCompletionOptions,
@@ -156,6 +157,16 @@ export interface GeneratablePart {
   requiresStimulus: boolean;
   /** Overrides ExamDefinition.prompt.exerciseScope in the system prompt (e.g. a different TOEFL ITP section). */
   exerciseScope?: string;
+  /** Overrides the service's default reasoning effort ('low') for this part. */
+  reasoningEffort?: LLMReasoningEffort;
+  /** Overrides the service's default output-token cap for this part. */
+  maxOutputTokens?: number;
+  /**
+   * Stimulus-free parts only: generate at most this many items per LLM call,
+   * running the calls in parallel and merging them, so a larger exercise
+   * still fits the ~29 s API Gateway budget. Unset = one call (B2 First).
+   */
+  maxItemsPerCall?: number;
   /**
    * True only for parts where grounding the generation in real Cambridge
    * material (via SearchCambridgeKnowledgeService) meaningfully reduces
@@ -285,6 +296,12 @@ export const TOEFL_ITP_GENERATABLE_PARTS: Record<string, GeneratablePart> = {
     hasOptions: true,
     requiresStimulus: false,
     exerciseScope: 'Structure and Written Expression',
+    // Measured against the deployed model: 'low' reasoning spends 0-1600
+    // hidden tokens per call (erratic latency, truncated JSON); 'none' keeps
+    // ~5 items at 11-13 s, well inside the ~29 s API Gateway budget.
+    reasoningEffort: 'none',
+    maxOutputTokens: 4000,
+    maxItemsPerCall: 5,
   },
   error_identification: {
     examCode: 'TOEFL_ITP',
@@ -296,6 +313,12 @@ export const TOEFL_ITP_GENERATABLE_PARTS: Record<string, GeneratablePart> = {
     hasOptions: true,
     requiresStimulus: false,
     exerciseScope: 'Structure and Written Expression',
+    // Measured against the deployed model: 'low' reasoning spends 0-1600
+    // hidden tokens per call (erratic latency, truncated JSON); 'none' keeps
+    // ~5 items at 11-13 s, well inside the ~29 s API Gateway budget.
+    reasoningEffort: 'none',
+    maxOutputTokens: 4000,
+    maxItemsPerCall: 5,
   },
   reading_passage_mcq: {
     examCode: 'TOEFL_ITP',
@@ -307,8 +330,24 @@ export const TOEFL_ITP_GENERATABLE_PARTS: Record<string, GeneratablePart> = {
     hasOptions: true,
     requiresStimulus: true,
     exerciseScope: 'Reading Comprehension',
+    // One passage = one call (questions depend on it), so no chunking: the
+    // catalog keeps a passage at 5 questions to stay inside the budget.
+    // Measured against the deployed model: 'low' reasoning spends 0-1600
+    // hidden tokens per call (erratic latency, truncated JSON); 'none' keeps
+    // ~5 items at 11-13 s, well inside the ~29 s API Gateway budget.
+    reasoningEffort: 'none',
+    maxOutputTokens: 4000,
   },
 };
+
+/** Splits n items into the fewest near-equal chunks of at most `max` (e.g. 13, 5 -> [5, 4, 4]). */
+export function splitIntoChunks(n: number, max: number | undefined): number[] {
+  if (max === undefined || max <= 0 || n <= max) return [n];
+  const count = Math.ceil(n / max);
+  const base = Math.floor(n / count);
+  const extra = n % count;
+  return Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0));
+}
 
 /**
  * Generatable parts per exam, keyed by taskType. taskType alone is NOT unique

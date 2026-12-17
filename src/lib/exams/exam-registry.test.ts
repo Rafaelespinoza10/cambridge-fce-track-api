@@ -110,3 +110,14 @@ describe('TOEFL ITP Structure generation wiring', () => {
     assert.equal(findGeneratablePart('TOEFL_ITP', 'open_cloze'), undefined);
   });
 });
+
+describe('splitIntoChunks', () => {
+  it('splits into the fewest near-equal chunks and leaves small or unset cases whole', async () => {
+    const { splitIntoChunks } = await import('../practice/generate-practice-exercise-core');
+    assert.deepEqual(splitIntoChunks(10, 5), [5, 5]);
+    assert.deepEqual(splitIntoChunks(13, 5), [5, 4, 4]);
+    assert.deepEqual(splitIntoChunks(15, 5), [5, 5, 5]);
+    assert.deepEqual(splitIntoChunks(4, 5), [4]);
+    assert.deepEqual(splitIntoChunks(8, undefined), [8]);
+  });
+});
