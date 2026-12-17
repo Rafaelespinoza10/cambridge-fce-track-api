@@ -3,7 +3,8 @@ import { ExamType } from '@models/enums';
 export type MockScoreScale =
   | 'CAMBRIDGE_ENGLISH_SCALE'
   | 'IELTS_BAND'
-  | 'TOEFL_IBT_1_TO_6';
+  | 'TOEFL_IBT_1_TO_6'
+  | 'TOEFL_ITP_310_TO_677';
 
 export interface MockExamSectionCatalogEntry {
   code: string;
@@ -66,6 +67,21 @@ export const MOCK_EXAM_CATALOG: Readonly<Record<ExamType, MockExamCatalogEntry>>
       { code: 'READING', name: 'Reading', defaultMaxScore: 40 },
       { code: 'WRITING', name: 'Writing', defaultMaxScore: null },
       { code: 'SPEAKING', name: 'Speaking', defaultMaxScore: null },
+    ],
+  },
+  // TOEFL ITP Level 1 (ETS, verified on ets.org): every section is objective
+  // multiple choice, so each section's max is its item count. Total scaled
+  // score is 310-677 (see docs/multi-exam-architecture.md).
+  [ExamType.TOEFL_ITP]: {
+    scoreScale: 'TOEFL_ITP_310_TO_677',
+    sections: [
+      { code: 'LISTENING_COMPREHENSION', name: 'Listening Comprehension', defaultMaxScore: 50 },
+      {
+        code: 'STRUCTURE_WRITTEN_EXPRESSION',
+        name: 'Structure and Written Expression',
+        defaultMaxScore: 40,
+      },
+      { code: 'READING_COMPREHENSION', name: 'Reading Comprehension', defaultMaxScore: 50 },
     ],
   },
   [ExamType.TOEFL]: {

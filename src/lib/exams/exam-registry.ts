@@ -2,6 +2,7 @@ import { TargetExam } from '@models/enums';
 import { EXAM_TOPICS } from '../shared/exam-topics';
 import { PRACTICE_EXAM_CATALOG, findExamInCatalog } from '../practice/practice-exam-catalog';
 import { estimateB2FirstResult } from '../mocks/estimate-mock-level';
+import { TOEFL_ITP_TOPICS } from './toefl-itp-topics';
 import type { ExamDefinition } from './exam-definition';
 
 /**
@@ -39,6 +40,30 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       knowledgeBase: true,
     },
     practice: practiceEntry(TargetExam.B2_FIRST),
+  },
+  {
+    code: TargetExam.TOEFL_ITP,
+    label: 'TOEFL ITP (Level 1)',
+    family: 'toefl',
+    contentLabel: 'TOEFL ITP',
+    prompt: {
+      name: 'TOEFL ITP',
+      shortName: 'TOEFL ITP',
+      board: 'ETS',
+      englishVariant: 'American',
+      exerciseScope: 'Structure and Reading',
+    },
+    // Total scaled score; no estimate() until the ITP conversion lands.
+    scoring: { scaleLabel: 'TOEFL ITP total score', min: 310, max: 677 },
+    topics: TOEFL_ITP_TOPICS,
+    capabilities: {
+      generation: false,
+      llmGraded: false,
+      listening: true,
+      speaking: false,
+      knowledgeBase: false,
+    },
+    practice: practiceEntry(TargetExam.TOEFL_ITP),
   },
 ]);
 

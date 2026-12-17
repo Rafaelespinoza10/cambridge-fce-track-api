@@ -1,0 +1,36 @@
+/**
+ * Topic bank for TOEFL ITP practice generation. The real test draws on
+ * academic and campus-life contexts (lectures, student conversations,
+ * short academic passages in the sciences, humanities and social sciences),
+ * not the general-interest magazine topics of Cambridge papers.
+ */
+export const TOEFL_ITP_TOPICS: readonly string[] = [
+  'a university lecture on astronomy or planetary science',
+  'geology and the formation of landforms',
+  'marine biology and ocean ecosystems',
+  'animal behaviour and migration',
+  'plant biology and agriculture',
+  'the history of an invention',
+  'American history and civic institutions',
+  'ancient civilisations and archaeology',
+  'art history and architecture',
+  'music history and musical instruments',
+  'literature and the development of a genre',
+  'psychology and human memory',
+  'sociology and urban communities',
+  'economics and the history of trade',
+  'climate, weather and natural resources',
+  'energy sources and engineering',
+  'medicine and public health',
+  'nutrition and the human body',
+  'linguistics and how languages change',
+  'education and learning methods',
+  'campus life: registering for classes and choosing a major',
+  'campus life: library, study groups and deadlines',
+  'campus life: housing, jobs and student services',
+  'a conversation between a student and a professor about an assignment',
+  'photography, film and visual media',
+  'computing and the history of communication',
+  'mathematics and its applications',
+  'environmental conservation and national parks',
+];

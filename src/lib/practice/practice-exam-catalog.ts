@@ -224,6 +224,64 @@ export const PRACTICE_EXAM_CATALOG: readonly PracticeExamCatalogEntry[] = deepFr
     ],
   },
   { code: 'B1_PRELIMINARY', label: 'B1 Preliminary (PET)', papers: [] },
+  // TOEFL ITP Level 1 - structure verified on ets.org (3 objective sections,
+  // 4-option multiple choice). Per-part item counts are deliberately NOT set
+  // here: the split inside Listening/Structure is not confirmed by ETS pages,
+  // and generation support lands in later PRs.
+  {
+    code: TargetExam.TOEFL_ITP,
+    label: 'TOEFL ITP (Level 1)',
+    papers: [
+      {
+        code: 'LISTENING_COMPREHENSION',
+        label: 'Section 1 - Listening Comprehension',
+        parts: [
+          {
+            code: 'LISTENING_PART_A',
+            label: 'Part A - Short Conversations',
+            taskTypes: [{ code: 'short_conversation_mcq', label: 'Short Conversation' }],
+          },
+          {
+            code: 'LISTENING_PART_B',
+            label: 'Part B - Longer Conversations',
+            taskTypes: [{ code: 'long_conversation_mcq', label: 'Longer Conversation' }],
+          },
+          {
+            code: 'LISTENING_PART_C',
+            label: 'Part C - Talks',
+            taskTypes: [{ code: 'talk_mcq', label: 'Talk' }],
+          },
+        ],
+      },
+      {
+        code: 'STRUCTURE_WRITTEN_EXPRESSION',
+        label: 'Section 2 - Structure and Written Expression',
+        parts: [
+          {
+            code: 'STRUCTURE',
+            label: 'Structure - Complete the Sentence',
+            taskTypes: [{ code: 'incomplete_sentence', label: 'Incomplete Sentence' }],
+          },
+          {
+            code: 'WRITTEN_EXPRESSION',
+            label: 'Written Expression - Identify the Error',
+            taskTypes: [{ code: 'error_identification', label: 'Error Identification' }],
+          },
+        ],
+      },
+      {
+        code: 'READING_COMPREHENSION',
+        label: 'Section 3 - Reading Comprehension',
+        parts: [
+          {
+            code: 'READING_PASSAGES',
+            label: 'Reading Passages',
+            taskTypes: [{ code: 'reading_passage_mcq', label: 'Passage Question' }],
+          },
+        ],
+      },
+    ],
+  },
 ]);
 
 // ── Generic catalog engine — operates on any catalog array, not just the

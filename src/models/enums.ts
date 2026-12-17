@@ -19,6 +19,7 @@ export enum TargetExam {
   C1_ADVANCED = 'C1_ADVANCED',
   IELTS = 'IELTS',
   TOEFL = 'TOEFL',
+  TOEFL_ITP = 'TOEFL_ITP',
 }
 
 export enum GoalStatus {
@@ -100,6 +101,7 @@ export enum ExamType {
   C1_ADVANCED = 'C1_ADVANCED',
   IELTS = 'IELTS',
   TOEFL = 'TOEFL',
+  TOEFL_ITP = 'TOEFL_ITP',
 }
 
 export enum MockType {
