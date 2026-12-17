@@ -34,6 +34,14 @@ export interface MockAttemptSectionCatalogEntry {
   /** Which MockTest/MockSectionScore aggregate this section's score rolls up into. */
   scoreGroup: 'reading' | 'useOfEnglish' | 'writing' | 'listening';
   defaultDurationMinutes: number;
+  /** Only for contentType 'practice_exercise': overrides the practice catalog's default item count. */
+  itemCount?: number;
+  /**
+   * When set, finished attempts store one MockSectionScore per reporting code
+   * (summing its sections) instead of one per section. Unset for B2 First,
+   * whose section codes already are its MOCK_EXAM_CATALOG codes.
+   */
+  reportingSectionCode?: string;
 }
 
 export const MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSectionCatalogEntry[] = [
@@ -170,14 +178,112 @@ export const MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSectionCatalogEnt
   },
 ] as const;
 
+
+/**
+ * TOEFL ITP Level 1 timed mock, in real exam order (Listening, Structure and
+ * Written Expression, Reading). Item counts and times follow ETS's published
+ * section totals: Structure + Written Expression = 15 + 25 items in 25 min,
+ * Reading = 50 items in 55 min (5 passages x 10). Written Expression is split
+ * into two generated blocks only to keep each LLM call small; the
+ * 'useOfEnglish' score group (the grammar paper) pools unused time across all
+ * three blocks, exactly like the real single 25-minute section.
+ *
+ * Listening is curated, not generated: its size is whatever the curated ETS
+ * material provides (see scripts/fixtures/listening-tests/toefl-itp/), so it
+ * is shorter than the real 50-item section. `reportingSectionCode` rolls the
+ * fine-grained sections up into MOCK_EXAM_CATALOG's three ITP sections when
+ * the finished attempt is saved as a MockTest.
+ */
+const ITP = 'TOEFL_ITP';
+const ITP_LISTENING = 'LISTENING_COMPREHENSION';
+const ITP_STRUCTURE = 'STRUCTURE_WRITTEN_EXPRESSION';
+const ITP_READING = 'READING_COMPREHENSION';
+
+function itpReadingPassage(n: number): MockAttemptSectionCatalogEntry {
+  return {
+    sectionCode: `itp-reading-passage-${n}`,
+    contentType: MockAttemptSectionContentType.PRACTICE_EXERCISE,
+    examCode: ITP,
+    paperCode: ITP_READING,
+    partCode: 'READING_PASSAGES',
+    taskType: 'reading_passage_mcq',
+    itemCount: 10,
+    scoreGroup: 'reading',
+    reportingSectionCode: ITP_READING,
+    defaultDurationMinutes: 11,
+  };
+}
+
+export const TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSectionCatalogEntry[] = [
+  ...(['A', 'B', 'C'] as const).map(
+    (letter): MockAttemptSectionCatalogEntry => ({
+      sectionCode: `itp-listening-part-${letter.toLowerCase()}`,
+      contentType: MockAttemptSectionContentType.LISTENING,
+      examCode: ITP,
+      paperCode: ITP_LISTENING,
+      partCode: `LISTENING_PART_${letter}`,
+      scoreGroup: 'listening',
+      reportingSectionCode: ITP_LISTENING,
+      defaultDurationMinutes: letter === 'C' ? 6 : 5,
+    }),
+  ),
+  {
+    sectionCode: 'itp-structure',
+    contentType: MockAttemptSectionContentType.PRACTICE_EXERCISE,
+    examCode: ITP,
+    paperCode: ITP_STRUCTURE,
+    partCode: 'STRUCTURE',
+    taskType: 'incomplete_sentence',
+    itemCount: 15,
+    scoreGroup: 'useOfEnglish',
+    reportingSectionCode: ITP_STRUCTURE,
+    defaultDurationMinutes: 9,
+  },
+  ...[1, 2].map(
+    (n): MockAttemptSectionCatalogEntry => ({
+      sectionCode: `itp-written-expression-${n}`,
+      contentType: MockAttemptSectionContentType.PRACTICE_EXERCISE,
+      examCode: ITP,
+      paperCode: ITP_STRUCTURE,
+      partCode: 'WRITTEN_EXPRESSION',
+      taskType: 'error_identification',
+      itemCount: n === 1 ? 13 : 12,
+      scoreGroup: 'useOfEnglish',
+      reportingSectionCode: ITP_STRUCTURE,
+      defaultDurationMinutes: 8,
+    }),
+  ),
+  ...[1, 2, 3, 4, 5].map(itpReadingPassage),
+];
+
+const SECTION_CATALOG_BY_EXAM: Readonly<Record<string, readonly MockAttemptSectionCatalogEntry[]>> = {
+  B2_FIRST: MOCK_ATTEMPT_SECTION_CATALOG,
+  TOEFL_ITP: TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG,
+};
+
+/** Exams that support live timed mocks. */
+export function hasMockAttemptCatalog(examCode: string): boolean {
+  return Object.prototype.hasOwnProperty.call(SECTION_CATALOG_BY_EXAM, examCode);
+}
+
+export function getMockAttemptSectionCatalogForExam(
+  examCode: string,
+): readonly MockAttemptSectionCatalogEntry[] {
+  return hasMockAttemptCatalog(examCode) ? SECTION_CATALOG_BY_EXAM[examCode]! : [];
+}
+
 export function getMockAttemptSectionCatalog(): readonly MockAttemptSectionCatalogEntry[] {
   return MOCK_ATTEMPT_SECTION_CATALOG;
 }
 
+/** Section codes are unique across exams (ITP ones are prefixed `itp-`), so no exam is needed. */
 export function findMockAttemptSectionCatalogEntry(
   sectionCode: string,
 ): MockAttemptSectionCatalogEntry | undefined {
-  return MOCK_ATTEMPT_SECTION_CATALOG.find((entry) => entry.sectionCode === sectionCode);
+  return (
+    MOCK_ATTEMPT_SECTION_CATALOG.find((entry) => entry.sectionCode === sectionCode) ??
+    TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG.find((entry) => entry.sectionCode === sectionCode)
+  );
 }
 
 /**
@@ -195,7 +301,9 @@ export type MockAttemptScope =
   | 'reading'
   | 'use_of_english'
   | 'writing'
-  | 'listening';
+  | 'listening'
+  /** TOEFL ITP only: Structure and Written Expression. */
+  | 'structure';
 
 export const MOCK_ATTEMPT_SCOPES: readonly MockAttemptScope[] = [
   'full',
@@ -214,11 +322,28 @@ const SCORE_GROUP_BY_SCOPE: Record<
   use_of_english: 'useOfEnglish',
   writing: 'writing',
   listening: 'listening',
+  structure: 'useOfEnglish',
 };
 
-export function isMockAttemptScope(value: unknown): value is MockAttemptScope {
+/** B2 First keeps exactly MOCK_ATTEMPT_SCOPES; every other exam lists its own. */
+const SCOPES_BY_EXAM: Readonly<Record<string, readonly MockAttemptScope[]>> = {
+  B2_FIRST: MOCK_ATTEMPT_SCOPES,
+  TOEFL_ITP: ['full', 'listening', 'structure', 'reading'],
+};
+
+export function getMockAttemptScopesForExam(examCode: string): readonly MockAttemptScope[] {
+  return Object.prototype.hasOwnProperty.call(SCOPES_BY_EXAM, examCode)
+    ? SCOPES_BY_EXAM[examCode]!
+    : [];
+}
+
+export function isMockAttemptScope(
+  value: unknown,
+  examCode: string = 'B2_FIRST',
+): value is MockAttemptScope {
   return (
-    typeof value === 'string' && MOCK_ATTEMPT_SCOPES.includes(value as MockAttemptScope)
+    typeof value === 'string' &&
+    getMockAttemptScopesForExam(examCode).includes(value as MockAttemptScope)
   );
 }
 
@@ -228,8 +353,10 @@ export function isMockAttemptScope(value: unknown): value is MockAttemptScope {
  */
 export function getMockAttemptSectionCatalogForScope(
   scope: MockAttemptScope,
+  examCode: string = 'B2_FIRST',
 ): readonly MockAttemptSectionCatalogEntry[] {
-  if (scope === 'full') return MOCK_ATTEMPT_SECTION_CATALOG;
+  const catalog = getMockAttemptSectionCatalogForExam(examCode);
+  if (scope === 'full') return catalog;
   const group = SCORE_GROUP_BY_SCOPE[scope];
-  return MOCK_ATTEMPT_SECTION_CATALOG.filter((entry) => entry.scoreGroup === group);
+  return catalog.filter((entry) => entry.scoreGroup === group);
 }

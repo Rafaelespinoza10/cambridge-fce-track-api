@@ -21,6 +21,40 @@ export interface MockAttemptPaperScoreDto {
 
 const PAPER_GROUPS: MockAttemptPaperGroup[] = ['reading', 'useOfEnglish', 'writing', 'listening'];
 
+/**
+ * The groups that make up a full sitting of each exam. TOEFL ITP has no
+ * Writing; its Structure and Written Expression section uses the grammar
+ * group ('useOfEnglish').
+ */
+const PAPER_GROUPS_BY_EXAM: Readonly<Record<string, readonly MockAttemptPaperGroup[]>> = {
+  B2_FIRST: PAPER_GROUPS,
+  TOEFL_ITP: ['listening', 'useOfEnglish', 'reading'],
+};
+
+export function getPaperGroupsForExam(examCode: string): readonly MockAttemptPaperGroup[] {
+  return Object.prototype.hasOwnProperty.call(PAPER_GROUPS_BY_EXAM, examCode)
+    ? PAPER_GROUPS_BY_EXAM[examCode]!
+    : PAPER_GROUPS;
+}
+
+const PAPER_GROUP_LABELS_BY_EXAM: Readonly<
+  Record<string, Partial<Record<MockAttemptPaperGroup, string>>>
+> = {
+  TOEFL_ITP: {
+    listening: 'Listening Comprehension',
+    useOfEnglish: 'Structure and Written Expression',
+    reading: 'Reading Comprehension',
+  },
+};
+
+/** Per-exam display label for a group, or undefined to use the caller's default. */
+export function getPaperGroupLabelForExam(
+  examCode: string,
+  group: MockAttemptPaperGroup,
+): string | undefined {
+  return PAPER_GROUP_LABELS_BY_EXAM[examCode]?.[group];
+}
+
 function emptyPaperScore(): MockAttemptPaperScoreDto {
   return { rawScore: 0, maxScore: 0, percentage: null };
 }
@@ -69,8 +103,9 @@ export function computeMockAttemptPaperScores(
  */
 export function computeCoveredOverallPercentage(
   scores: Record<MockAttemptPaperGroup, MockAttemptPaperScoreDto>,
+  groups: readonly MockAttemptPaperGroup[] = PAPER_GROUPS,
 ): number | null {
-  const covered = PAPER_GROUPS.map((group) => scores[group].percentage).filter(
+  const covered = groups.map((group) => scores[group].percentage).filter(
     (p): p is number => p !== null,
   );
   if (covered.length === 0) return null;
