@@ -8,4 +8,4 @@ For each item:
 - `options` must contain exactly 4 options with ids "A", "B", "C", "D". Only one is fully supported by the passage; the other 3 must be plausible misreadings (a detail that is almost right, an unstated but tempting inference, or a distortion of what the passage says) — never options a reader could rule out on general knowledge alone. Keep option lengths similar.
 - `answerKey` must be `{ "kind": "single_choice", "acceptedOptionIds": [<the one correct option's id>] }`.
 - Spread the correct answers across A-D.
-- `explanation` cites the part of the passage that supports the correct answer and why each distractor fails.
+- `explanation` is one or two short sentences: point to the part of the passage that supports the correct answer. Do not discuss every distractor.

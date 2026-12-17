@@ -183,7 +183,7 @@ export const MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSectionCatalogEnt
  * TOEFL ITP Level 1 timed mock, in real exam order (Listening, Structure and
  * Written Expression, Reading). Item counts and times follow ETS's published
  * section totals: Structure + Written Expression = 15 + 25 items in 25 min,
- * Reading = 50 items in 55 min (5 passages x 10). Written Expression is split
+ * Reading = 55 min (12 generated passages x 4 = 48 items, see itpReadingPassage). Written Expression is split
  * into two generated blocks only to keep each LLM call small; the
  * 'useOfEnglish' score group (the grammar paper) pools unused time across all
  * three blocks, exactly like the real single 25-minute section.
@@ -199,6 +199,11 @@ const ITP_LISTENING = 'LISTENING_COMPREHENSION';
 const ITP_STRUCTURE = 'STRUCTURE_WRITTEN_EXPRESSION';
 const ITP_READING = 'READING_COMPREHENSION';
 
+/**
+ * Reading: 12 passages x 4 questions = 48 items (the real section has 50 in
+ * 5-6 longer passages). Each passage is one LLM call, and 4 questions is what
+ * fits the request budget. 7 x 5 min + 5 x 4 min = the real 55 minutes.
+ */
 function itpReadingPassage(n: number): MockAttemptSectionCatalogEntry {
   return {
     sectionCode: `itp-reading-passage-${n}`,
@@ -207,10 +212,10 @@ function itpReadingPassage(n: number): MockAttemptSectionCatalogEntry {
     paperCode: ITP_READING,
     partCode: 'READING_PASSAGES',
     taskType: 'reading_passage_mcq',
-    itemCount: 10,
+    itemCount: 4,
     scoreGroup: 'reading',
     reportingSectionCode: ITP_READING,
-    defaultDurationMinutes: 11,
+    defaultDurationMinutes: n <= 7 ? 5 : 4,
   };
 }
 
@@ -253,7 +258,7 @@ export const TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG: readonly MockAttemptSection
       defaultDurationMinutes: 8,
     }),
   ),
-  ...[1, 2, 3, 4, 5].map(itpReadingPassage),
+  ...Array.from({ length: 12 }, (_, i) => itpReadingPassage(i + 1)),
 ];
 
 const SECTION_CATALOG_BY_EXAM: Readonly<Record<string, readonly MockAttemptSectionCatalogEntry[]>> = {

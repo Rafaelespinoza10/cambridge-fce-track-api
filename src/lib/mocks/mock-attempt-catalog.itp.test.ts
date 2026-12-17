@@ -34,7 +34,7 @@ describe('TOEFL ITP timed mock catalog', () => {
     assert.equal(structure.reduce((n, e) => n + (e.itemCount ?? 0), 0), 40);
     assert.equal(structure.reduce((n, e) => n + e.defaultDurationMinutes, 0), 25);
     const reading = TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG.filter((e) => e.scoreGroup === 'reading');
-    assert.equal(reading.reduce((n, e) => n + (e.itemCount ?? 0), 0), 50);
+    assert.equal(reading.reduce((n, e) => n + (e.itemCount ?? 0), 0), 48);
     assert.equal(reading.reduce((n, e) => n + e.defaultDurationMinutes, 0), 55);
   });
 
