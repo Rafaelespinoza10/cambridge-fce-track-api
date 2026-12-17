@@ -59,6 +59,10 @@ describe('exam scoring strategy', () => {
     assert.ok(estimate);
     assert.deepEqual(estimate(60), { estimatedScore: 160, estimatedLevel: 'B2' });
     assert.equal(findExam('TOEFL')?.scoring.estimate, undefined);
+    assert.deepEqual(getExam('TOEFL_ITP').scoring.estimate?.(100), {
+      estimatedScore: 677,
+      estimatedLevel: 'C1',
+    });
   });
 });
 

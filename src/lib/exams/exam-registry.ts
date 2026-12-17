@@ -1,6 +1,7 @@
 import { TargetExam } from '@models/enums';
 import { EXAM_TOPICS } from '../shared/exam-topics';
 import { PRACTICE_EXAM_CATALOG, findExamInCatalog } from '../practice/practice-exam-catalog';
+import { estimateToeflItpResult } from '../mocks/estimate-toefl-itp-result';
 import { estimateB2FirstResult } from '../mocks/estimate-mock-level';
 import { TOEFL_ITP_TOPICS } from './toefl-itp-topics';
 import type { ExamDefinition } from './exam-definition';
@@ -53,8 +54,13 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       englishVariant: 'American',
       exerciseScope: 'Structure and Written Expression',
     },
-    // Total scaled score; no estimate() until the ITP conversion lands.
-    scoring: { scaleLabel: 'TOEFL ITP total score', min: 310, max: 677 },
+    // Approximation only (raw->scaled tables are not public); see the estimator.
+    scoring: {
+      scaleLabel: 'TOEFL ITP total score',
+      min: 310,
+      max: 677,
+      estimate: estimateToeflItpResult,
+    },
     topics: TOEFL_ITP_TOPICS,
     capabilities: {
       generation: true,
