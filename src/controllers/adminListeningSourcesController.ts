@@ -98,9 +98,7 @@ async function importListeningSourceHandler(
         ? { audio: body.audio as ImportListeningSourceInput['audio'] }
         : {}),
       ...(body.sourceUrl !== undefined ? { sourceUrl: body.sourceUrl as string | null } : {}),
-      ...(body.attribution !== undefined
-        ? { attribution: body.attribution as string | null }
-        : {}),
+      ...(body.attribution !== undefined ? { attribution: body.attribution as string | null } : {}),
       paperCode: (body.paperCode ?? '') as string,
       partCode: (body.partCode ?? '') as string,
       title: (body.title ?? '') as string,

@@ -880,10 +880,7 @@ describe('GeneratePracticeExerciseService.execute — idempotency', () => {
 });
 
 describe('GeneratePracticeExerciseService.execute — TOEFL ITP Structure', () => {
-  const toeflRequest = (
-    partCode: string,
-    taskType: string,
-  ): GeneratePracticeExerciseRequest => ({
+  const toeflRequest = (partCode: string, taskType: string): GeneratePracticeExerciseRequest => ({
     examCode: 'TOEFL_ITP',
     paperCode: 'STRUCTURE_WRITTEN_EXPRESSION',
     partCode,

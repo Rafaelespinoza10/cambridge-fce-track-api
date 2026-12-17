@@ -68,6 +68,8 @@ export interface ExamListeningConfig {
   partOrder: readonly string[];
   /** Media providers an admin may curate for this exam. */
   providers: readonly ('youtube' | 'kaltura')[];
+  /** Most questions one curated part may hold (TOEFL ITP Part A has 30). */
+  maxItemsPerPart: number;
 }
 
 export interface ExamDefinition {

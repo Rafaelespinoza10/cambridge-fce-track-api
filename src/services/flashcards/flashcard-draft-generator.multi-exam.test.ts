@@ -3,7 +3,10 @@ import * as assert from 'node:assert/strict';
 
 import { FlashcardDraftGenerator } from './flashcard-draft-generator';
 import type { PracticeErrorDraftContext } from './flashcard-draft-generator';
-import { GenerateFlashcardDraftService, GenerateFlashcardDraftError } from './generate-flashcard-draft.service';
+import {
+  GenerateFlashcardDraftService,
+  GenerateFlashcardDraftError,
+} from './generate-flashcard-draft.service';
 import type { LLMChatMessage } from '../llm/llm.types';
 import { FlashcardType } from '@models/enums';
 
@@ -52,7 +55,9 @@ describe('flashcard drafts — exam wording (additive)', () => {
   it('term drafts: Cambridge by default, TOEFL ITP when asked', async () => {
     const { seen, llm } = capture();
     const generator = new FlashcardDraftGenerator({ llm } as never);
-    await generator.generateFromTerm('consequently', FlashcardType.VOCABULARY).catch(() => undefined);
+    await generator
+      .generateFromTerm('consequently', FlashcardType.VOCABULARY)
+      .catch(() => undefined);
     assert.match(seen.messages[0]!.content, /Cambridge B2 First \(FCE\) exam/);
     await generator
       .generateFromTerm('consequently', FlashcardType.VOCABULARY, 'TOEFL_ITP')

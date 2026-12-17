@@ -93,7 +93,6 @@ const TITLE_MAX_LENGTH = 255;
 const PROMPT_MAX_LENGTH = 2000;
 const EXPLANATION_MAX_LENGTH = 2000;
 const MIN_ITEMS = 1;
-const MAX_ITEMS = 20;
 
 function invalidInput(message: string): never {
   throw new ImportListeningSourceError(message, ImportListeningSourceErrorCode.INVALID_INPUT);
@@ -147,7 +146,10 @@ export class ImportListeningSourceService {
     if (sourceAudio !== null && !isListeningAudioClip(sourceAudio)) {
       invalidInput('audio is invalid');
     }
-    if (sourceAudio !== null && !(listening.providers as readonly string[]).includes(sourceAudio.provider)) {
+    if (
+      sourceAudio !== null &&
+      !(listening.providers as readonly string[]).includes(sourceAudio.provider)
+    ) {
       invalidInput(`audio.provider "${sourceAudio.provider}" is not allowed for ${exam.code}`);
     }
     const sourceUrl = input.sourceUrl ?? null;
@@ -195,9 +197,11 @@ export class ImportListeningSourceService {
     if (
       !Array.isArray(input.items) ||
       input.items.length < MIN_ITEMS ||
-      input.items.length > MAX_ITEMS
+      input.items.length > listening.maxItemsPerPart
     ) {
-      invalidInput(`items must contain between ${MIN_ITEMS} and ${MAX_ITEMS} entries`);
+      invalidInput(
+        `items must contain between ${MIN_ITEMS} and ${listening.maxItemsPerPart} entries`,
+      );
     }
 
     const items: CreateListeningItemData[] = input.items.map((item, index) => {
@@ -225,7 +229,10 @@ export class ImportListeningSourceService {
       if (itemAudio !== null && !isListeningAudioClip(itemAudio)) {
         invalidInput(`items[${index}].audio is invalid`);
       }
-      if (itemAudio !== null && !(listening.providers as readonly string[]).includes(itemAudio.provider)) {
+      if (
+        itemAudio !== null &&
+        !(listening.providers as readonly string[]).includes(itemAudio.provider)
+      ) {
         invalidInput(`items[${index}].audio.provider is not allowed for ${exam.code}`);
       }
       return {

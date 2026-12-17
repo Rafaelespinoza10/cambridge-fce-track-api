@@ -3,7 +3,10 @@ import * as assert from 'node:assert/strict';
 import type { DataSource } from 'typeorm';
 
 import { SubmitMockAttemptService } from './submit-mock-attempt.service';
-import type { MockAttemptsRepositoryPort, MocksRepositoryPort } from './submit-mock-attempt.service';
+import type {
+  MockAttemptsRepositoryPort,
+  MocksRepositoryPort,
+} from './submit-mock-attempt.service';
 import {
   ExamType,
   MockAttemptStatus,

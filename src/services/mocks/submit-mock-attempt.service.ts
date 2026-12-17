@@ -86,7 +86,8 @@ const PAPER_GROUP_LABELS: Record<MockAttemptPaperGroup, string> = {
 
 /** B2 First keeps its original wording; other exams name their own board. */
 function buildMockNotes(isFullMock: boolean, examCode: string): string {
-  const board = examCode === 'B2_FIRST' ? 'Cambridge' : (findExam(examCode)?.prompt.board ?? 'official');
+  const board =
+    examCode === 'B2_FIRST' ? 'Cambridge' : (findExam(examCode)?.prompt.board ?? 'official');
   return isFullMock
     ? `Generated automatically from a live timed mock attempt. Score and level are an approximation, not an official ${board} result.`
     : `Generated automatically from a scoped timed mock attempt. Covers only part of the exam, so the score and level are an approximation based solely on the paper(s) covered, not an official ${board} result.`;

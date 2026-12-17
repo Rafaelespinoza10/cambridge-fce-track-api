@@ -148,13 +148,20 @@ describe('ImportListeningSourceService — multi-exam (additive)', () => {
       { examCode: 'TOEFL_ITP' },
       { examCode: 'NOPE' },
       { examCode: 'C1_ADVANCED' },
-      { ...ITP_PART_A, audio: { provider: 'kaltura', externalId: '1_x', startSeconds: 0, endSeconds: 5 } },
+      {
+        ...ITP_PART_A,
+        audio: { provider: 'kaltura', externalId: '1_x', startSeconds: 0, endSeconds: 5 },
+      },
       { ...ITP_PART_A, items: [{ ...itpItem(1), audio: kaltura('bad id!', 5) }] },
       { ...ITP_PART_A, sourceUrl: 'javascript:alert(1)' },
       { ...ITP_PART_A, videoProvider: 'vimeo' },
     ];
     for (const overrides of cases) {
-      await assert.rejects(() => service.execute(b2Input(overrides)), assertInvalid, JSON.stringify(overrides).slice(0, 80));
+      await assert.rejects(
+        () => service.execute(b2Input(overrides)),
+        assertInvalid,
+        JSON.stringify(overrides).slice(0, 80),
+      );
     }
     assert.equal(calls.createSource.length, 0);
   });

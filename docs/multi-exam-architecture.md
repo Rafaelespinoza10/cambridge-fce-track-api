@@ -33,11 +33,11 @@ capabilities    { generation, llmGraded, listening, speaking, knowledgeBase }
 
 ## TOEFL ITP facts (Level 1, verified against ets.org on 2026-12-16)
 
-| Section | Items | Time | Section score |
-|---|---|---|---|
-| Listening Comprehension (Parts A, B, C: short conversations, longer conversations, talks) | 50 | 35 min | 31-68 |
-| Structure and Written Expression (complete the sentence + identify the error) | 40 | 25 min | 31-68 |
-| Reading Comprehension | 50 | 55 min | 31-67 |
+| Section                                                                                   | Items | Time   | Section score |
+| ----------------------------------------------------------------------------------------- | ----- | ------ | ------------- |
+| Listening Comprehension (Parts A, B, C: short conversations, longer conversations, talks) | 50    | 35 min | 31-68         |
+| Structure and Written Expression (complete the sentence + identify the error)             | 40    | 25 min | 31-68         |
+| Reading Comprehension                                                                     | 50    | 55 min | 31-67         |
 
 Total: 140 items, 115 min, scaled total 310-677. Every item is multiple choice
 with 4 options. Source: <https://www.ets.org/toefl/itp/test-content.html> and
@@ -55,25 +55,25 @@ not official ETS material (state this in API metadata/UI).
 
 ## Status (updated 2026-12-16)
 
-| # | PR | State |
-|---|----|-------|
-| 0 | Plan | merged #108 |
-| 1 | `ExamDefinition` + registry | merged #109 |
-| 2 | `GET /practice/exams` | merged #110 |
-| 3 | Exam-agnostic practice prompts | merged #111 |
-| 4 | Generatable parts by `(examCode, taskType)` | merged #112 |
-| 5 | Scoring strategy (`scoring.estimate`) | merged #113 |
-| 6 | TOEFL ITP registered (enum migration, catalogs) | merged #114 |
-| 7 | ITP Structure + Written Expression generation | merged #115 |
-| 8 | ITP Reading Comprehension generation | merged #116 |
-| 9 | ITP score/CEFR estimate (labeled approximation) | merged #117 |
-| — | Fix pre-existing failing listening test (#106 fixture) | merged #119 |
+| #   | PR                                                              | State       |
+| --- | --------------------------------------------------------------- | ----------- |
+| 0   | Plan                                                            | merged #108 |
+| 1   | `ExamDefinition` + registry                                     | merged #109 |
+| 2   | `GET /practice/exams`                                           | merged #110 |
+| 3   | Exam-agnostic practice prompts                                  | merged #111 |
+| 4   | Generatable parts by `(examCode, taskType)`                     | merged #112 |
+| 5   | Scoring strategy (`scoring.estimate`)                           | merged #113 |
+| 6   | TOEFL ITP registered (enum migration, catalogs)                 | merged #114 |
+| 7   | ITP Structure + Written Expression generation                   | merged #115 |
+| 8   | ITP Reading Comprehension generation                            | merged #116 |
+| 9   | ITP score/CEFR estimate (labeled approximation)                 | merged #117 |
+| —   | Fix pre-existing failing listening test (#106 fixture)          | merged #119 |
 | 10a | Multi-exam curated Listening (per-question audio, `?examCode=`) | merged #120 |
-| 10b | ITP Listening fixture from ETS's public Level 1 sample | merged #121 |
-| 11 | Full-length timed ITP mocks | merged #122 |
-| 12 | Exam-scoped progress (part metrics, mock trend) | merged #123 |
-| 13 | Exam-scoped daily sessions | merged #124 |
-| 14 | Exam-aware flashcard AI drafts | merged #125 |
+| 10b | ITP Listening fixture from ETS's public Level 1 sample          | merged #121 |
+| 11  | Full-length timed ITP mocks                                     | merged #122 |
+| 12  | Exam-scoped progress (part metrics, mock trend)                 | merged #123 |
+| 13  | Exam-scoped daily sessions                                      | merged #124 |
+| 14  | Exam-aware flashcard AI drafts                                  | merged #125 |
 
 ### B2 First stays intact
 

@@ -29,7 +29,10 @@ function attempt(examType: ExamType): MockAttempt {
 }
 
 function makeService(active: MockAttempt | null) {
-  const created: { examType?: unknown; sections?: { sectionCode: string; timeLimitSeconds: number }[] } = {};
+  const created: {
+    examType?: unknown;
+    sections?: { sectionCode: string; timeLimitSeconds: number }[];
+  } = {};
   const repo: MockAttemptsRepositoryPort = {
     findActiveByUser: async () => active,
     createAttemptWithSections: async (data) => {
@@ -39,7 +42,10 @@ function makeService(active: MockAttempt | null) {
     },
     findSectionsByAttempt: async () => [],
   };
-  return { service: new StartMockAttemptService(FAKE_DATA_SOURCE, { mockAttempts: () => repo }), created };
+  return {
+    service: new StartMockAttemptService(FAKE_DATA_SOURCE, { mockAttempts: () => repo }),
+    created,
+  };
 }
 
 describe('StartMockAttemptService — TOEFL ITP', () => {
@@ -51,17 +57,19 @@ describe('StartMockAttemptService — TOEFL ITP', () => {
       created.sections?.map((s) => s.sectionCode),
       TOEFL_ITP_MOCK_ATTEMPT_SECTION_CATALOG.map((e) => e.sectionCode),
     );
-    assert.equal(created.sections?.find((s) => s.sectionCode === 'itp-structure')?.timeLimitSeconds, 540);
+    assert.equal(
+      created.sections?.find((s) => s.sectionCode === 'itp-structure')?.timeLimitSeconds,
+      540,
+    );
   });
 
   it('supports the ITP "structure" scope and rejects B2-only scopes', async () => {
     const { service, created } = makeService(null);
     await service.execute(USER_ID, ExamType.TOEFL_ITP, STARTED_AT, 'structure');
-    assert.deepEqual(created.sections?.map((s) => s.sectionCode), [
-      'itp-structure',
-      'itp-written-expression-1',
-      'itp-written-expression-2',
-    ]);
+    assert.deepEqual(
+      created.sections?.map((s) => s.sectionCode),
+      ['itp-structure', 'itp-written-expression-1', 'itp-written-expression-2'],
+    );
     await assert.rejects(
       () => makeService(null).service.execute(USER_ID, ExamType.TOEFL_ITP, STARTED_AT, 'writing'),
       StartMockAttemptError,
@@ -74,7 +82,12 @@ describe('StartMockAttemptService — TOEFL ITP', () => {
 
   it('refuses to resume an active attempt of a different exam, still resumes the same exam', async () => {
     await assert.rejects(
-      () => makeService(attempt(ExamType.B2_FIRST)).service.execute(USER_ID, ExamType.TOEFL_ITP, STARTED_AT),
+      () =>
+        makeService(attempt(ExamType.B2_FIRST)).service.execute(
+          USER_ID,
+          ExamType.TOEFL_ITP,
+          STARTED_AT,
+        ),
       /B2_FIRST mock attempt is already in progress/,
     );
     const resumed = await makeService(attempt(ExamType.TOEFL_ITP)).service.execute(
