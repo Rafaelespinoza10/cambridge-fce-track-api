@@ -51,13 +51,13 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       shortName: 'TOEFL ITP',
       board: 'ETS',
       englishVariant: 'American',
-      exerciseScope: 'Structure and Reading',
+      exerciseScope: 'Structure and Written Expression',
     },
     // Total scaled score; no estimate() until the ITP conversion lands.
     scoring: { scaleLabel: 'TOEFL ITP total score', min: 310, max: 677 },
     topics: TOEFL_ITP_TOPICS,
     capabilities: {
-      generation: false,
+      generation: true,
       llmGraded: false,
       listening: true,
       speaking: false,

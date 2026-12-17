@@ -29,6 +29,8 @@ import SENTENCE_CORRECTION_INSTRUCTIONS from '../../prompts/practice/task-types/
 import MULTIPLE_CHOICE_READING_INSTRUCTIONS from '../../prompts/practice/task-types/multiple-choice-reading.md';
 import GAPPED_TEXT_INSTRUCTIONS from '../../prompts/practice/task-types/gapped-text.md';
 import MULTIPLE_MATCHING_INSTRUCTIONS from '../../prompts/practice/task-types/multiple-matching.md';
+import INCOMPLETE_SENTENCE_INSTRUCTIONS from '../../prompts/practice/task-types/incomplete-sentence.md';
+import ERROR_IDENTIFICATION_INSTRUCTIONS from '../../prompts/practice/task-types/error-identification.md';
 
 /**
  * Shared core between GeneratePracticeExerciseService (catalog-driven, one
@@ -266,6 +268,33 @@ export const GENERATABLE_PARTS: Record<string, GeneratablePart> = {
 };
 
 /**
+ * TOEFL ITP generatable parts. Lookups still go through
+ * findGeneratablePart(examCode, taskType).
+ */
+export const TOEFL_ITP_GENERATABLE_PARTS: Record<string, GeneratablePart> = {
+  incomplete_sentence: {
+    examCode: 'TOEFL_ITP',
+    paperCode: 'STRUCTURE_WRITTEN_EXPRESSION',
+    partCode: 'STRUCTURE',
+    taskType: 'incomplete_sentence',
+    partLabel: 'Structure - Complete the Sentence',
+    taskTypeInstructions: INCOMPLETE_SENTENCE_INSTRUCTIONS.trim(),
+    hasOptions: true,
+    requiresStimulus: false,
+  },
+  error_identification: {
+    examCode: 'TOEFL_ITP',
+    paperCode: 'STRUCTURE_WRITTEN_EXPRESSION',
+    partCode: 'WRITTEN_EXPRESSION',
+    taskType: 'error_identification',
+    partLabel: 'Written Expression - Identify the Error',
+    taskTypeInstructions: ERROR_IDENTIFICATION_INSTRUCTIONS.trim(),
+    hasOptions: true,
+    requiresStimulus: false,
+  },
+};
+
+/**
  * Generatable parts per exam, keyed by taskType. taskType alone is NOT unique
  * across exams (e.g. `multiple_choice` exists in several), so lookups driven
  * by client input must go through findGeneratablePart. GENERATABLE_PARTS
@@ -275,6 +304,7 @@ export const GENERATABLE_PARTS_BY_EXAM: Readonly<
   Record<string, Readonly<Record<string, GeneratablePart>>>
 > = {
   B2_FIRST: GENERATABLE_PARTS,
+  TOEFL_ITP: TOEFL_ITP_GENERATABLE_PARTS,
 };
 
 export function findGeneratablePart(

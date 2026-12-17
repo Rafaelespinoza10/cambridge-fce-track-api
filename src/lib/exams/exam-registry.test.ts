@@ -63,12 +63,12 @@ describe('exam scoring strategy', () => {
 });
 
 describe('TOEFL ITP registration', () => {
-  it('registers the three official sections and no generation yet', () => {
+  it('registers the three official sections', () => {
     const exam = getExam('TOEFL_ITP');
     assert.equal(exam.family, 'toefl');
     assert.equal(exam.scoring.min, 310);
     assert.equal(exam.scoring.max, 677);
-    assert.equal(exam.capabilities.generation, false);
+    assert.equal(exam.capabilities.generation, true);
     assert.equal(exam.capabilities.speaking, false);
     assert.deepEqual(
       exam.practice.papers.map((p) => p.code),
@@ -84,5 +84,25 @@ describe('TOEFL ITP registration', () => {
     const total = catalog.sections.reduce((sum, s) => sum + (s.defaultMaxScore ?? 0), 0);
     assert.equal(total, 140);
     assert.equal(catalog.scoreScale, 'TOEFL_ITP_310_TO_677');
+  });
+});
+
+describe('TOEFL ITP Structure generation wiring', () => {
+  it('maps both Structure task types to catalog-supported, option-based, stimulus-free parts', async () => {
+    const { findGeneratablePart } = await import('../practice/generate-practice-exercise-core');
+    const { isPracticeGenerationSupported, isPracticeTaskType } = await import(
+      '../practice/practice-exam-catalog'
+    );
+    for (const taskType of ['incomplete_sentence', 'error_identification']) {
+      const part = findGeneratablePart('TOEFL_ITP', taskType);
+      assert.ok(part, taskType);
+      assert.equal(part.hasOptions, true);
+      assert.equal(part.requiresStimulus, false);
+      assert.ok(part.taskTypeInstructions.length > 100);
+      assert.ok(isPracticeTaskType(part.examCode, part.paperCode, part.partCode, taskType));
+      assert.ok(isPracticeGenerationSupported(part.examCode, part.paperCode, part.partCode));
+    }
+    assert.equal(findGeneratablePart('B2_FIRST', 'incomplete_sentence'), undefined);
+    assert.equal(findGeneratablePart('TOEFL_ITP', 'open_cloze'), undefined);
   });
 });
