@@ -52,6 +52,16 @@ export interface ExamPromptNames {
   exerciseScope: string;
 }
 
+/** Where curated Listening content lives for this exam. */
+export interface ExamListeningConfig {
+  /** The practice-catalog paper that holds the Listening parts. */
+  paperCode: string;
+  /** Part codes in exam order (used to order parts inside a grouped test). */
+  partOrder: readonly string[];
+  /** Media providers an admin may curate for this exam. */
+  providers: readonly ('youtube' | 'kaltura')[];
+}
+
 export interface ExamDefinition {
   code: string;
   label: string;
@@ -62,6 +72,7 @@ export interface ExamDefinition {
   scoring: ExamScoring;
   topics: readonly string[];
   capabilities: ExamCapabilities;
+  listening?: ExamListeningConfig;
   /** The practice catalog entry (papers/parts/task types) for this exam. */
   practice: PracticeExamCatalogEntry;
 }

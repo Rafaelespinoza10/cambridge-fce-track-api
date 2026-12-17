@@ -3,6 +3,7 @@ import { ListeningSource } from '@models/ListeningSource';
 import { ListeningItem } from '@models/ListeningItem';
 import { ListeningSourceStatus, EnglishLevel } from '@models/enums';
 import type { PracticeItemOption, PracticeItemAnswerKey } from '@models/practice-json-types';
+import type { ListeningAudioClip } from '@models/listening-audio-types';
 
 export interface CreateListeningSourceData {
   examCode: string;
@@ -14,6 +15,11 @@ export interface CreateListeningSourceData {
   videoExternalId: string;
   videoStartSeconds: number;
   videoEndSeconds: number;
+  /** Defaults to 'youtube' (the column default) when omitted. */
+  videoProvider?: string;
+  audio?: ListeningAudioClip | null;
+  sourceUrl?: string | null;
+  attribution?: string | null;
 }
 
 export interface CreateListeningItemData {
@@ -23,6 +29,7 @@ export interface CreateListeningItemData {
   answerKey: PracticeItemAnswerKey;
   explanation: string | null;
   skillTags: string[];
+  audio?: ListeningAudioClip | null;
 }
 
 export interface ListeningSourceSafeDto {
@@ -40,6 +47,10 @@ export interface ListeningSourceSafeDto {
   status: ListeningSourceStatus;
   itemCount: number;
   createdAt: Date;
+  // Optional on the type so B2-only fixtures stay valid; the repository always sets them.
+  audio?: ListeningAudioClip | null;
+  sourceUrl?: string | null;
+  attribution?: string | null;
 }
 
 export interface ListeningItemSafeDto {
@@ -48,6 +59,7 @@ export interface ListeningItemSafeDto {
   prompt: string;
   options: PracticeItemOption[] | null;
   skillTags: string[];
+  audio?: ListeningAudioClip | null;
 }
 
 export interface ListeningSourceSafeWithItems {
@@ -71,6 +83,9 @@ function toSafeSourceDto(source: ListeningSource, itemCount: number): ListeningS
     status: source.status,
     itemCount,
     createdAt: source.created_at,
+    audio: source.audio ?? null,
+    sourceUrl: source.source_url ?? null,
+    attribution: source.attribution ?? null,
   };
 }
 
@@ -81,6 +96,7 @@ function toSafeItemDto(item: ListeningItem): ListeningItemSafeDto {
     prompt: item.prompt,
     options: item.options,
     skillTags: item.skill_tags,
+    audio: item.audio ?? null,
   };
 }
 
@@ -104,6 +120,10 @@ class ListeningSourcesRepository {
       video_external_id: data.videoExternalId,
       video_start_seconds: data.videoStartSeconds,
       video_end_seconds: data.videoEndSeconds,
+      ...(data.videoProvider !== undefined ? { video_provider: data.videoProvider } : {}),
+      audio: data.audio ?? null,
+      source_url: data.sourceUrl ?? null,
+      attribution: data.attribution ?? null,
     });
     return this.sourceRepo.save(entity);
   }
@@ -118,6 +138,7 @@ class ListeningSourcesRepository {
         answer_key: item.answerKey,
         explanation: item.explanation,
         skill_tags: item.skillTags,
+        audio: item.audio ?? null,
       }),
     );
     return this.itemRepo.save(entities);
@@ -138,12 +159,12 @@ class ListeningSourcesRepository {
    * shape as the admin listing, just pre-filtered so the public endpoint
    * can't leak unpublished content by omission.
    */
-  async listActiveSources(): Promise<ListeningSourceSafeDto[]> {
-    const sources = await this.sourceRepo
+  async listActiveSources(examCode?: string): Promise<ListeningSourceSafeDto[]> {
+    const query = this.sourceRepo
       .createQueryBuilder('source')
-      .where('source.status = :status', { status: ListeningSourceStatus.ACTIVE })
-      .orderBy('source.created_at', 'DESC')
-      .getMany();
+      .where('source.status = :status', { status: ListeningSourceStatus.ACTIVE });
+    if (examCode !== undefined) query.andWhere('source.exam_code = :examCode', { examCode });
+    const sources = await query.orderBy('source.created_at', 'DESC').getMany();
 
     return this.attachItemCounts(sources);
   }

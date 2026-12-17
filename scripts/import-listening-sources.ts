@@ -82,6 +82,12 @@ function normalizeVideoId(raw: string): string {
 }
 
 interface RawPart {
+  /** Optional; defaults to B2_FIRST inside the service. */
+  examCode?: string;
+  videoProvider?: string;
+  audio?: unknown;
+  sourceUrl?: string | null;
+  attribution?: string | null;
   paperCode: string;
   partCode: string;
   title: string;
@@ -135,12 +141,21 @@ async function main(): Promise<void> {
     const label = `[${index + 1}/${parts.length}] ${part.partCode} — "${part.title}"`;
     try {
       const result = await importSource.execute({
+        ...(part.examCode !== undefined ? { examCode: part.examCode } : {}),
+        ...(part.videoProvider !== undefined ? { videoProvider: part.videoProvider } : {}),
+        ...(part.audio !== undefined ? { audio: part.audio } : {}),
+        ...(part.sourceUrl !== undefined ? { sourceUrl: part.sourceUrl } : {}),
+        ...(part.attribution !== undefined ? { attribution: part.attribution } : {}),
         paperCode: part.paperCode,
         partCode: part.partCode,
         title: part.title,
         instructions: part.instructions,
         targetLevel: part.targetLevel,
-        videoExternalId: normalizeVideoId(part.videoExternalId),
+        // Only YouTube ids/URLs need normalizing; a Kaltura test key is used as-is.
+        videoExternalId:
+          (part.videoProvider ?? 'youtube') === 'youtube'
+            ? normalizeVideoId(part.videoExternalId)
+            : part.videoExternalId.trim(),
         videoStartSeconds: part.videoStartSeconds,
         videoEndSeconds: part.videoEndSeconds,
         items: part.items,

@@ -1,7 +1,8 @@
 import type { ListeningSourceSafeDto } from '@repositories/mocks/listening-sources.repository';
+import { DEFAULT_EXAM_CODE } from '@lib/exams/exam-registry';
 
 export interface ListActiveListeningSourcesRepositoryPort {
-  listActiveSources(): Promise<ListeningSourceSafeDto[]>;
+  listActiveSources(examCode?: string): Promise<ListeningSourceSafeDto[]>;
 }
 
 export interface ListActiveListeningSourcesServiceDeps {
@@ -12,7 +13,7 @@ export interface ListActiveListeningSourcesServiceDeps {
 export class ListActiveListeningSourcesService {
   constructor(private readonly deps: ListActiveListeningSourcesServiceDeps) {}
 
-  async execute(): Promise<ListeningSourceSafeDto[]> {
-    return this.deps.repository.listActiveSources();
+  async execute(examCode: string = DEFAULT_EXAM_CODE): Promise<ListeningSourceSafeDto[]> {
+    return this.deps.repository.listActiveSources(examCode);
   }
 }

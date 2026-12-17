@@ -12,6 +12,9 @@ import {
   normalizeSkillTags,
 } from '@lib/practice/practice-jsonb-validators';
 import { isPracticePartCode } from '@lib/practice/practice-exam-catalog';
+import { DEFAULT_EXAM_CODE, findExam } from '@lib/exams/exam-registry';
+import { isListeningAudioClip } from '@lib/listening/listening-audio';
+import type { ListeningAudioClip } from '@models/listening-audio-types';
 
 export enum ImportListeningSourceErrorCode {
   INVALID_INPUT = 'invalid_input',
@@ -34,9 +37,13 @@ export interface ImportListeningItemInput {
   answerKey: PracticeItemAnswerKey;
   explanation: string | null;
   skillTags: string[];
+  /** Optional per-question clip (TOEFL ITP). */
+  audio?: ListeningAudioClip | null;
 }
 
 export interface ImportListeningSourceInput {
+  /** Defaults to B2_FIRST, so existing B2 First payloads are unchanged. */
+  examCode?: string;
   paperCode: string;
   partCode: string;
   title: string;
@@ -45,6 +52,11 @@ export interface ImportListeningSourceInput {
   videoExternalId: string;
   videoStartSeconds: number;
   videoEndSeconds: number;
+  /** Defaults to 'youtube'. Must be one the exam allows (ExamDefinition.listening.providers). */
+  videoProvider?: string;
+  audio?: ListeningAudioClip | null;
+  sourceUrl?: string | null;
+  attribution?: string | null;
   items: ImportListeningItemInput[];
 }
 
@@ -59,6 +71,10 @@ export interface ListeningSourcesRepositoryPort {
     videoExternalId: string;
     videoStartSeconds: number;
     videoEndSeconds: number;
+    videoProvider?: string;
+    audio?: ListeningAudioClip | null;
+    sourceUrl?: string | null;
+    attribution?: string | null;
   }): Promise<{ id: string; created_at: Date }>;
   createItems(sourceId: string, items: CreateListeningItemData[]): Promise<unknown>;
 }
@@ -71,7 +87,8 @@ const DEFAULT_LISTENING_SOURCES_FACTORY = (
   dataSource: DataSource,
 ): ListeningSourcesRepositoryPort => new ListeningSourcesRepository(dataSource);
 
-const EXAM_CODE = 'B2_FIRST';
+const SOURCE_URL_MAX_LENGTH = 2000;
+const ATTRIBUTION_MAX_LENGTH = 500;
 const TITLE_MAX_LENGTH = 255;
 const PROMPT_MAX_LENGTH = 2000;
 const EXPLANATION_MAX_LENGTH = 2000;
@@ -102,13 +119,52 @@ export class ImportListeningSourceService {
   ) {}
 
   async execute(input: ImportListeningSourceInput): Promise<ListeningSourceSafeDto> {
+    const examCode = input.examCode ?? DEFAULT_EXAM_CODE;
+    const exam = typeof examCode === 'string' ? findExam(examCode) : undefined;
+    if (exam === undefined || exam.listening === undefined) {
+      invalidInput(`examCode "${String(examCode)}" has no curated Listening support`);
+    }
+    const listening = exam.listening;
+    // B2 First keeps its original wording ("a real B2 First part").
+    const examName = exam.code === DEFAULT_EXAM_CODE ? 'B2 First' : exam.label;
+
     if (!isNonEmptyString(input.paperCode)) invalidInput('paperCode is required');
     if (!isNonEmptyString(input.partCode)) invalidInput('partCode is required');
-    if (input.paperCode !== 'PAPER_3') {
-      invalidInput('Only Listening parts (PAPER_3) can be imported as a ListeningSource');
+    if (input.paperCode !== listening.paperCode) {
+      invalidInput(
+        `Only Listening parts (${listening.paperCode}) can be imported as a ListeningSource`,
+      );
     }
-    if (!isPracticePartCode(EXAM_CODE, input.paperCode, input.partCode)) {
-      invalidInput(`${input.paperCode}/${input.partCode} is not a real B2 First part`);
+    if (!isPracticePartCode(exam.code, input.paperCode, input.partCode)) {
+      invalidInput(`${input.paperCode}/${input.partCode} is not a real ${examName} part`);
+    }
+
+    const videoProvider = input.videoProvider ?? 'youtube';
+    if (!(listening.providers as readonly string[]).includes(videoProvider)) {
+      invalidInput(`videoProvider "${String(videoProvider)}" is not allowed for ${exam.code}`);
+    }
+    const sourceAudio = input.audio ?? null;
+    if (sourceAudio !== null && !isListeningAudioClip(sourceAudio)) {
+      invalidInput('audio is invalid');
+    }
+    if (sourceAudio !== null && !(listening.providers as readonly string[]).includes(sourceAudio.provider)) {
+      invalidInput(`audio.provider "${sourceAudio.provider}" is not allowed for ${exam.code}`);
+    }
+    const sourceUrl = input.sourceUrl ?? null;
+    if (
+      sourceUrl !== null &&
+      (typeof sourceUrl !== 'string' ||
+        sourceUrl.length > SOURCE_URL_MAX_LENGTH ||
+        !/^https:\/\//.test(sourceUrl))
+    ) {
+      invalidInput('sourceUrl must be an https URL');
+    }
+    const attribution = input.attribution ?? null;
+    if (
+      attribution !== null &&
+      (typeof attribution !== 'string' || attribution.length > ATTRIBUTION_MAX_LENGTH)
+    ) {
+      invalidInput('attribution is invalid');
     }
 
     const title = isNonEmptyString(input.title)
@@ -165,6 +221,13 @@ export class ImportListeningSourceService {
       ) {
         invalidInput(`items[${index}].explanation is invalid`);
       }
+      const itemAudio = item.audio ?? null;
+      if (itemAudio !== null && !isListeningAudioClip(itemAudio)) {
+        invalidInput(`items[${index}].audio is invalid`);
+      }
+      if (itemAudio !== null && !(listening.providers as readonly string[]).includes(itemAudio.provider)) {
+        invalidInput(`items[${index}].audio.provider is not allowed for ${exam.code}`);
+      }
       return {
         position: item.position,
         prompt: item.prompt.trim(),
@@ -172,6 +235,7 @@ export class ImportListeningSourceService {
         answerKey: item.answerKey,
         explanation: item.explanation,
         skillTags: normalizeSkillTags(item.skillTags),
+        ...(itemAudio !== null ? { audio: itemAudio } : {}),
       };
     });
 
@@ -185,7 +249,7 @@ export class ImportListeningSourceService {
     const repo = factory(this.dataSource);
 
     const source = await repo.createSource({
-      examCode: EXAM_CODE,
+      examCode: exam.code,
       paperCode: input.paperCode,
       partCode: input.partCode,
       title,
@@ -194,24 +258,33 @@ export class ImportListeningSourceService {
       videoExternalId: input.videoExternalId.trim(),
       videoStartSeconds: input.videoStartSeconds,
       videoEndSeconds: input.videoEndSeconds,
+      // Only sent when they differ from the B2 First defaults, so a B2 import
+      // issues exactly the same insert as before.
+      ...(videoProvider !== 'youtube' ? { videoProvider } : {}),
+      ...(sourceAudio !== null ? { audio: sourceAudio } : {}),
+      ...(sourceUrl !== null ? { sourceUrl } : {}),
+      ...(attribution !== null ? { attribution } : {}),
     });
     await repo.createItems(source.id, items);
 
     return {
       id: source.id,
-      examCode: EXAM_CODE,
+      examCode: exam.code,
       paperCode: input.paperCode,
       partCode: input.partCode,
       title,
       instructions,
       targetLevel: input.targetLevel,
-      videoProvider: 'youtube',
+      videoProvider,
       videoExternalId: input.videoExternalId.trim(),
       videoStartSeconds: input.videoStartSeconds,
       videoEndSeconds: input.videoEndSeconds,
       status: ListeningSourceStatus.ACTIVE,
       itemCount: items.length,
       createdAt: source.created_at,
+      audio: sourceAudio,
+      sourceUrl,
+      attribution,
     };
   }
 }

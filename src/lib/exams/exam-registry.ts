@@ -40,6 +40,11 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       speaking: true,
       knowledgeBase: true,
     },
+    listening: {
+      paperCode: 'PAPER_3',
+      partOrder: ['LISTENING_PART_1', 'LISTENING_PART_2', 'LISTENING_PART_3', 'LISTENING_PART_4'],
+      providers: ['youtube'],
+    },
     practice: practiceEntry(TargetExam.B2_FIRST),
   },
   {
@@ -68,6 +73,11 @@ const EXAMS: readonly ExamDefinition[] = Object.freeze([
       listening: true,
       speaking: false,
       knowledgeBase: false,
+    },
+    listening: {
+      paperCode: 'LISTENING_COMPREHENSION',
+      partOrder: ['LISTENING_PART_A', 'LISTENING_PART_B', 'LISTENING_PART_C'],
+      providers: ['kaltura', 'youtube'],
     },
     practice: practiceEntry(TargetExam.TOEFL_ITP),
   },
